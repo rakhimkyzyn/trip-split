@@ -81,7 +81,7 @@
 
       <section class="history" aria-labelledby="history-title">
         <div class="history-heading">
-          <h2 id="history-title">Расходы</h2>
+          <h2 id="history-title" tabindex="-1">Расходы</h2>
           <div class="total-block">
             <span class="muted small">Всего потрачено</span>
             <strong id="total" aria-live="polite">0 ₸</strong>
@@ -104,6 +104,14 @@
         <ul id="transfers-list" class="transfers-list"></ul>
       </section>
     </div>
+    <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
+      <h2 id="delete-title">Удалить расход?</h2>
+      <p id="delete-description"></p>
+      <div class="delete-actions">
+        <button id="cancel-delete" class="secondary" type="button" autofocus>Отмена</button>
+        <button id="confirm-delete" type="button">Удалить</button>
+      </div>
+    </dialog>
     <footer>Сохраняется только в этом браузере.</footer>
   </main>
 </body>

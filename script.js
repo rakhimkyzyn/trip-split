@@ -9,6 +9,7 @@
   const $ = (id) => document.getElementById(id);
   let state = { participants: [], expenses: [] };
   let storageReadable = true;
+  let pendingDeletion = null;
 
   function formatMoney(amount) {
     return `${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} ₸`;
@@ -136,7 +137,7 @@
     $("storage-error").hidden = false;
   }
 
-  function persist(nextState) {
+  function persist(nextState, failureMessage = "Запись не добавлена.") {
     if (!storageReadable) return false;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
@@ -144,7 +145,7 @@
       $("storage-error").hidden = true;
       return true;
     } catch {
-      storageMessage("Не удалось сохранить данные. Проверьте, разрешено ли браузеру хранить данные, и попробуйте ещё раз. Запись не добавлена.");
+      storageMessage(`Не удалось сохранить данные. Проверьте, разрешено ли браузеру хранить данные, и попробуйте ещё раз. ${failureMessage}`);
       return false;
     }
   }
@@ -233,12 +234,46 @@
       category.className = "category-tag";
       category.textContent = categories[expense.category];
       meta.append(payer, category);
-      item.append(top, meta);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "secondary delete-expense";
+      remove.textContent = "Удалить";
+      remove.setAttribute("aria-label", `Удалить расход «${expense.description}» на ${formatMoney(expense.amount)}`);
+      remove.addEventListener("click", () => {
+        pendingDeletion = { expense, button: remove };
+        $("delete-description").textContent = `Удалить расход «${expense.description}» на ${formatMoney(expense.amount)}?`;
+        $("delete-dialog").showModal();
+      });
+      item.append(top, meta, remove);
       fragment.append(item);
     });
     $("expenses-list").replaceChildren(fragment);
     renderBalance();
   }
+
+  $("cancel-delete").addEventListener("click", () => $("delete-dialog").close());
+  $("delete-dialog").addEventListener("close", () => {
+    // При отмене возвращаем фокус к исходной кнопке, после удаления — к списку.
+    const button = pendingDeletion?.button;
+    pendingDeletion = null;
+    if (button?.isConnected) button.focus();
+    else $("history-title").focus();
+  });
+  $("confirm-delete").addEventListener("click", () => {
+    if (!pendingDeletion) return;
+    const index = state.expenses.indexOf(pendingDeletion.expense);
+    if (index === -1) {
+      $("delete-dialog").close();
+      return;
+    }
+    const expenses = state.expenses.filter((_, position) => position !== index);
+    $("save-status").textContent = "";
+    if (persist({ participants: state.participants, expenses }, "Расход не удалён.")) {
+      renderExpenses();
+      $("save-status").textContent = "Расход удалён.";
+    }
+    $("delete-dialog").close();
+  });
 
   $("add-person").addEventListener("click", () => addNameField()?.focus());
 
