@@ -90,6 +90,19 @@
         <p id="empty-state" class="empty-state">Расходов пока нет</p>
         <ul id="expenses-list" class="expenses-list"></ul>
       </section>
+
+      <section class="balance" aria-labelledby="balance-title">
+        <h2 id="balance-title">Баланс</h2>
+        <ul id="balance-list" class="balance-list"></ul>
+        <p id="rounding-note" class="muted small" hidden>Остаток от деления распределён по 1 ₸ первым участникам в порядке списка.</p>
+      </section>
+
+      <section class="settlement" aria-labelledby="transfers-title">
+        <h2 id="transfers-title">Кто кому переводит</h2>
+        <p class="muted small">Минимальное число переводов, чтобы рассчитаться.</p>
+        <p id="transfers-empty" class="empty-state">Расходов пока нет</p>
+        <ul id="transfers-list" class="transfers-list"></ul>
+      </section>
     </div>
     <footer>Сохраняется только в этом браузере.</footer>
   </main>

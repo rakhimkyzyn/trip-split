@@ -25,6 +25,95 @@
     return expenses.reduce((sum, expense) => sum + expense.amount, 0);
   }
 
+  function calculateBalance(participants, expenses) {
+    const total = totalOf(expenses);
+    const remainder = total % participants.length;
+    const baseShare = (total - remainder) / participants.length;
+    const paid = participants.map(() => 0);
+    expenses.forEach((expense) => { paid[expense.payer] += expense.amount; });
+    return {
+      remainder,
+      rows: participants.map((name, index) => {
+        const share = baseShare + (index < remainder ? 1 : 0);
+        return { name, paid: paid[index], share, difference: paid[index] - share };
+      })
+    };
+  }
+
+  function minimumTransfers(differences) {
+    const remaining = [...differences];
+    let best = null;
+    const path = [];
+
+    // Перебираем пары, каждый перевод закрывает хотя бы один остаток.
+    // Минимальный план можно представить лесом: удаляя его крайние
+    // вершины, получаем именно такие переводы. Перебор находит минимум,
+    // в отличие от выбора только самого крупного долга. Участников не более 6.
+    function search() {
+      if (remaining.every((amount) => amount === 0)) {
+        if (best === null || path.length < best.length) best = [...path];
+        return;
+      }
+      if (best !== null && path.length >= best.length) return;
+      for (let from = 0; from < remaining.length; from += 1) {
+        if (remaining[from] >= 0) continue;
+        for (let to = 0; to < remaining.length; to += 1) {
+          if (remaining[to] <= 0) continue;
+          const debt = remaining[from];
+          const credit = remaining[to];
+          const amount = Math.min(-debt, credit);
+          remaining[from] = debt + amount;
+          remaining[to] = credit - amount;
+          path.push({ from, to, amount });
+          search();
+          path.pop();
+          remaining[from] = debt;
+          remaining[to] = credit;
+        }
+      }
+    }
+    search();
+    return best;
+  }
+
+  function renderBalance() {
+    const { rows, remainder } = calculateBalance(state.participants, state.expenses);
+    const fragment = document.createDocumentFragment();
+    rows.forEach((row) => {
+      const item = document.createElement("li");
+      item.className = "balance-person";
+      const name = document.createElement("h3");
+      name.textContent = row.name;
+      const details = document.createElement("dl");
+      const status = row.difference > 0 ? "Ему должны" : row.difference < 0 ? "Должен" : "Расчёт закрыт";
+      [["Заплатил", formatMoney(row.paid)], ["Доля", formatMoney(row.share)],
+        ["Разница", `${status}: ${formatMoney(Math.abs(row.difference))}`]].forEach(([label, value]) => {
+        const field = document.createElement("div");
+        const term = document.createElement("dt");
+        term.textContent = label;
+        const amount = document.createElement("dd");
+        amount.textContent = value;
+        field.append(term, amount);
+        details.append(field);
+      });
+      item.append(name, details);
+      fragment.append(item);
+    });
+    $("balance-list").replaceChildren(fragment);
+    $("rounding-note").hidden = remainder === 0;
+
+    const transfers = minimumTransfers(rows.map((row) => row.difference));
+    const transferItems = document.createDocumentFragment();
+    transfers.forEach(({ from, to, amount }) => {
+      const item = document.createElement("li");
+      item.textContent = `${rows[from].name} → ${rows[to].name}: ${formatMoney(amount)}`;
+      transferItems.append(item);
+    });
+    $("transfers-list").replaceChildren(transferItems);
+    $("transfers-empty").hidden = transfers.length > 0;
+    $("transfers-empty").textContent = state.expenses.length ? "Все рассчитались" : "Расходов пока нет";
+  }
+
   function validStoredState(value) {
     if (!value || !Array.isArray(value.participants) || !Array.isArray(value.expenses)) return false;
     const names = value.participants;
@@ -148,6 +237,7 @@
       fragment.append(item);
     });
     $("expenses-list").replaceChildren(fragment);
+    renderBalance();
   }
 
   $("add-person").addEventListener("click", () => addNameField()?.focus());
