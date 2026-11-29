@@ -1,0 +1,230 @@
+"use strict";
+
+(() => {
+  const STORAGE_KEY = "trip-split-v1";
+  const categories = {
+    housing: "Жильё", food: "Еда", transport: "Транспорт",
+    entertainment: "Развлечения", other: "Другое"
+  };
+  const $ = (id) => document.getElementById(id);
+  let state = { participants: [], expenses: [] };
+  let storageReadable = true;
+
+  function formatMoney(amount) {
+    return `${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} ₸`;
+  }
+
+  function parseAmount(value) {
+    const text = value.trim();
+    if (!/^(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)$/.test(text)) return null;
+    const amount = Number(text.replace(/[ \u00a0\u202f]/g, ""));
+    return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
+  }
+
+  function totalOf(expenses) {
+    return expenses.reduce((sum, expense) => sum + expense.amount, 0);
+  }
+
+  function validStoredState(value) {
+    if (!value || !Array.isArray(value.participants) || !Array.isArray(value.expenses)) return false;
+    const names = value.participants;
+    if (names.length < 3 || names.length > 6) return false;
+    if (!names.every((name) => typeof name === "string" && name.trim() && name === name.trim())) return false;
+    if (new Set(names.map((name) => name.toLocaleLowerCase("ru"))).size !== names.length) return false;
+    let total = 0;
+    return value.expenses.every((expense) => {
+      if (!expense || !Number.isInteger(expense.payer) || !names[expense.payer]) return false;
+      if (!Number.isSafeInteger(expense.amount) || expense.amount <= 0) return false;
+      if (typeof expense.description !== "string" || !expense.description.trim()) return false;
+      if (!Object.hasOwn(categories, expense.category)) return false;
+      total += expense.amount;
+      return Number.isSafeInteger(total);
+    });
+  }
+
+  function storageMessage(message) {
+    $("storage-error").textContent = message;
+    $("storage-error").hidden = false;
+  }
+
+  function persist(nextState) {
+    if (!storageReadable) return false;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+      state = nextState;
+      $("storage-error").hidden = true;
+      return true;
+    } catch {
+      storageMessage("Не удалось сохранить данные. Проверьте, разрешено ли браузеру хранить данные, и попробуйте ещё раз. Запись не добавлена.");
+      return false;
+    }
+  }
+
+  function addNameField() {
+    const index = $("name-fields").children.length;
+    if (index >= 6) return;
+    const row = document.createElement("div");
+    row.className = "name-row";
+    const field = document.createElement("div");
+    field.className = "field";
+    const label = document.createElement("label");
+    label.htmlFor = `name-${index}`;
+    label.textContent = `Участник ${index + 1}`;
+    const input = document.createElement("input");
+    input.id = label.htmlFor;
+    input.type = "text";
+    input.maxLength = 60;
+    input.required = true;
+    input.autocomplete = "off";
+    input.setAttribute("aria-describedby", "participants-error");
+    field.append(label, input);
+    row.append(field);
+    // Дополнительное поле можно убрать до сохранения состава.
+    if (index >= 3) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "secondary";
+      remove.textContent = "Убрать";
+      remove.setAttribute("aria-label", `Убрать участника ${index + 1}`);
+      remove.addEventListener("click", () => {
+        row.remove();
+        Array.from($("name-fields").children).forEach((item, position) => {
+          const nameInput = item.querySelector("input");
+          nameInput.id = `name-${position}`;
+          item.querySelector("label").htmlFor = nameInput.id;
+          item.querySelector("label").textContent = `Участник ${position + 1}`;
+          item.querySelector("button")?.setAttribute("aria-label", `Убрать участника ${position + 1}`);
+        });
+        $("add-person").disabled = false;
+        $("add-person").focus();
+      });
+      row.append(remove);
+    }
+    $("name-fields").append(row);
+    $("add-person").disabled = index + 1 >= 6;
+    return input;
+  }
+
+  function renderTrip() {
+    $("setup").hidden = true;
+    $("trip").hidden = false;
+    $("participants-list").replaceChildren();
+    state.participants.forEach((name, index) => {
+      const chip = document.createElement("li");
+      chip.textContent = name;
+      $("participants-list").append(chip);
+      const option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = name;
+      $("payer").append(option);
+    });
+    renderExpenses();
+  }
+
+  function renderExpenses() {
+    $("total").textContent = formatMoney(totalOf(state.expenses));
+    $("empty-state").hidden = state.expenses.length > 0;
+    const fragment = document.createDocumentFragment();
+    state.expenses.forEach((expense) => {
+      const item = document.createElement("li");
+      item.className = "expense";
+      const top = document.createElement("div");
+      top.className = "expense-top";
+      const title = document.createElement("h3");
+      title.textContent = expense.description;
+      const amount = document.createElement("span");
+      amount.className = "expense-amount";
+      amount.textContent = formatMoney(expense.amount);
+      top.append(title, amount);
+      const meta = document.createElement("p");
+      meta.className = "expense-meta";
+      const payer = document.createElement("span");
+      payer.textContent = `Плательщик: ${state.participants[expense.payer]}`;
+      const category = document.createElement("span");
+      category.className = "category-tag";
+      category.textContent = categories[expense.category];
+      meta.append(payer, category);
+      item.append(top, meta);
+      fragment.append(item);
+    });
+    $("expenses-list").replaceChildren(fragment);
+  }
+
+  $("add-person").addEventListener("click", () => addNameField()?.focus());
+
+  $("participants-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (state.participants.length) return;
+    const fields = Array.from($("name-fields").querySelectorAll("input"));
+    const names = fields.map((input) => input.value.trim());
+    const seen = new Set();
+    let firstInvalid;
+    fields.forEach((input, index) => {
+      const name = names[index].toLocaleLowerCase("ru");
+      const invalid = !name || seen.has(name);
+      input.setAttribute("aria-invalid", String(invalid));
+      if (invalid && !firstInvalid) firstInvalid = input;
+      seen.add(name);
+    });
+    const invalidCount = names.length < 3 || names.length > 6;
+    $("participants-error").textContent = invalidCount ? "Нужно от 3 до 6 участников." :
+      firstInvalid ? "Введите непустые и разные имена участников." : "";
+    if (firstInvalid || invalidCount) {
+      firstInvalid?.focus();
+      return;
+    }
+    if (persist({ participants: names, expenses: [] })) {
+      renderTrip();
+      $("payer").focus();
+    }
+  });
+
+  $("expense-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!state.participants.length) return;
+    $("save-status").textContent = "";
+    const amount = parseAmount($("amount").value);
+    const payer = $("payer").value;
+    const category = $("category").value;
+    const description = $("description").value.trim();
+    const errors = {
+      payer: !state.participants.some((_, index) => String(index) === payer) ? "Выберите участника." : "",
+      amount: amount === null ? "Введите целую сумму больше нуля, например 15 000." :
+        !Number.isSafeInteger(totalOf(state.expenses) + amount) ? "Сумма слишком велика для точного подсчёта итога." : "",
+      description: !description ? "Напишите, за что заплатили." : "",
+      category: !Object.hasOwn(categories, category) ? "Выберите категорию." : ""
+    };
+    let firstInvalid;
+    Object.entries(errors).forEach(([id, message]) => {
+      $(`${id}-error`).textContent = message;
+      $(id).setAttribute("aria-invalid", String(Boolean(message)));
+      if (message && !firstInvalid) firstInvalid = $(id);
+    });
+    if (firstInvalid) {
+      firstInvalid.focus();
+      return;
+    }
+    const expense = { payer: Number(payer), amount, description, category };
+    if (persist({ participants: state.participants, expenses: [expense, ...state.expenses] })) {
+      renderExpenses();
+      $("amount").value = "";
+      $("description").value = "";
+      $("save-status").textContent = "Расход сохранён.";
+      $("amount").focus();
+    }
+  });
+
+  for (let i = 0; i < 3; i += 1) addNameField();
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored !== null) {
+      const parsed = JSON.parse(stored);
+      if (!validStoredState(parsed)) throw new Error("Invalid saved data");
+      state = parsed;
+      renderTrip();
+    }
+  } catch {
+    storageReadable = false;
+    storageMessage("Не удалось прочитать сохранённые данные. Проверьте доступ к хранилищу браузера и обновите страницу. Сохранение остановлено, чтобы не потерять прежние записи.");
+  }
+})();
