@@ -11,6 +11,10 @@
   let state = { participants: [], expenses: [] };
   let storageReadable = true;
   let pendingDeletion = null;
+  const sessionPayments = new Map();
+  const paymentDateFormat = new Intl.DateTimeFormat("ru-RU", {
+    day: "2-digit", month: "2-digit", year: "numeric"
+  });
 
   function formatMoney(amount, symbol = "₸") {
     return `${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} ${symbol}`;
@@ -144,14 +148,46 @@
 
     const transfers = minimumTransfers(rows.map((row) => row.difference));
     const transferItems = document.createDocumentFragment();
-    transfers.forEach(({ from, to, amount }) => {
-      const item = document.createElement("li");
-      item.textContent = `${rows[from].name} → ${rows[to].name}: ${formatMoney(amount)}`;
-      transferItems.append(item);
-    });
+    transfers.forEach((transfer) => transferItems.append(createTransferItem(transfer)));
     $("transfers-list").replaceChildren(transferItems);
     $("transfers-empty").hidden = transfers.length > 0;
     $("transfers-empty").textContent = state.expenses.length ? "Все рассчитались" : "Расходов пока нет";
+  }
+
+  function createTransferItem({ from, to, amount }) {
+    const key = `${from}:${to}:${amount}`;
+    const item = document.createElement("li");
+    const details = document.createElement("div");
+    details.className = "transfer-details";
+    const description = document.createElement("span");
+    description.textContent = `${state.participants[from]} → ${state.participants[to]}: ${formatMoney(amount)}`;
+    const date = document.createElement("span");
+    date.className = "transfer-date muted small";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "secondary";
+
+    function updateItem() {
+      const payment = sessionPayments.get(key);
+      description.classList.toggle("transfer-paid", Boolean(payment));
+      date.hidden = !payment;
+      date.textContent = payment ? `Оплачено ${paymentDateFormat.format(payment.paidOn)}` : "";
+      button.textContent = payment ? "Отменить отметку" : "Оплачено";
+      button.setAttribute("aria-label", `${button.textContent}: ${description.textContent}`);
+    }
+
+    button.addEventListener("click", () => {
+      if (sessionPayments.has(key)) {
+        sessionPayments.delete(key);
+      } else {
+        sessionPayments.set(key, { from, to, amount, paidOn: new Date() });
+      }
+      updateItem();
+    });
+    details.append(description, date);
+    item.append(details, button);
+    updateItem();
+    return item;
   }
 
   function validStoredState(value) {
