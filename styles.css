@@ -25,7 +25,15 @@ label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
 input, select, button { font: inherit; min-height: 48px; border-radius: 10px; }
 input, select { width: 100%; min-width: 0; background: #fff; color: #203c38; border: 1px solid #b5c7bf; padding: 11px 12px; }
 input::placeholder { color: #7b8882; }
-select { padding-right: 24px; }
+select {
+  appearance: none;
+  padding-right: 32px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 17px center, right 12px center;
+  background-repeat: no-repeat;
+  background-size: 5px 5px;
+}
 button { border: 1px solid transparent; padding: 11px 20px; cursor: pointer; color: #fff; background: #24634e; font-weight: 600; }
 button:hover { background: #194e3c; }
 button.secondary { background: #eff4ef; border-color: #d3dfd7; color: #285b48; }
