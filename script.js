@@ -11,8 +11,8 @@
   let storageReadable = true;
   let pendingDeletion = null;
 
-  function formatMoney(amount) {
-    return `${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} ₸`;
+  function formatMoney(amount, symbol = "₸") {
+    return `${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} ${symbol}`;
   }
 
   function parseAmount(value) {
@@ -22,8 +22,22 @@
     return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
   }
 
-  function totalOf(expenses) {
-    return expenses.reduce((sum, expense) => sum + expense.amount, 0);
+  function amountInTenge(expense, rate = 0) {
+    if (expense.currency !== "JPY") return expense.amount;
+    // Курс хранится в десятитысячных долях тенге. Прибавление половины округляет 0,5 вверх.
+    return Number((BigInt(expense.amount) * BigInt(rate) + 5000n) / 10000n);
+  }
+
+  function summarizeExpenses(expenses, rate) {
+    let total = 0;
+    const entries = [];
+    for (const expense of expenses) {
+      const tenge = amountInTenge(expense, rate);
+      total += tenge;
+      if (tenge < 1 || !Number.isSafeInteger(total)) return null;
+      entries.push({ expense, tenge });
+    }
+    return { total, entries };
   }
 
   function formatRate(rate) {
@@ -32,12 +46,11 @@
     return fraction ? `${digits.slice(0, -4)},${fraction}` : digits.slice(0, -4);
   }
 
-  function calculateBalance(participants, expenses) {
-    const total = totalOf(expenses);
+  function calculateBalance(participants, { total, entries }) {
     const remainder = total % participants.length;
     const baseShare = (total - remainder) / participants.length;
     const paid = participants.map(() => 0);
-    expenses.forEach((expense) => { paid[expense.payer] += expense.amount; });
+    entries.forEach(({ expense, tenge }) => { paid[expense.payer] += tenge; });
     return {
       remainder,
       rows: participants.map((name, index) => {
@@ -83,8 +96,8 @@
     return best;
   }
 
-  function renderBalance() {
-    const { rows, remainder } = calculateBalance(state.participants, state.expenses);
+  function renderBalance(summary) {
+    const { rows, remainder } = calculateBalance(state.participants, summary);
     const fragment = document.createDocumentFragment();
     rows.forEach((row) => {
       const item = document.createElement("li");
@@ -129,15 +142,13 @@
     if (names.length < 3 || names.length > 6) return false;
     if (!names.every((name) => typeof name === "string" && name.trim() && name === name.trim())) return false;
     if (new Set(names.map((name) => name.toLocaleLowerCase("ru"))).size !== names.length) return false;
-    let total = 0;
     return value.expenses.every((expense) => {
       if (!expense || !Number.isInteger(expense.payer) || !names[expense.payer]) return false;
       if (!Number.isSafeInteger(expense.amount) || expense.amount <= 0) return false;
       if (typeof expense.description !== "string" || !expense.description.trim()) return false;
-      if (!Object.hasOwn(categories, expense.category)) return false;
-      total += expense.amount;
-      return Number.isSafeInteger(total);
-    });
+      if (Object.hasOwn(expense, "currency") && expense.currency !== "KZT" && expense.currency !== "JPY") return false;
+      return Object.hasOwn(categories, expense.category);
+    }) && summarizeExpenses(value.expenses, value.yenRateUnits) !== null;
   }
 
   function storageMessage(message) {
@@ -221,10 +232,11 @@
   }
 
   function renderExpenses() {
-    $("total").textContent = formatMoney(totalOf(state.expenses));
+    const summary = summarizeExpenses(state.expenses, state.yenRateUnits);
+    $("total").textContent = formatMoney(summary.total);
     $("empty-state").hidden = state.expenses.length > 0;
     const fragment = document.createDocumentFragment();
-    state.expenses.forEach((expense) => {
+    summary.entries.forEach(({ expense, tenge }) => {
       const item = document.createElement("li");
       item.className = "expense";
       const top = document.createElement("div");
@@ -233,7 +245,10 @@
       title.textContent = expense.description;
       const amount = document.createElement("span");
       amount.className = "expense-amount";
-      amount.textContent = formatMoney(expense.amount);
+      const amountText = expense.currency === "JPY"
+        ? `${formatMoney(expense.amount, "¥")} = ${formatMoney(tenge)}`
+        : formatMoney(tenge);
+      amount.textContent = amountText;
       top.append(title, amount);
       const meta = document.createElement("p");
       meta.className = "expense-meta";
@@ -247,17 +262,17 @@
       remove.type = "button";
       remove.className = "secondary delete-expense";
       remove.textContent = "Удалить";
-      remove.setAttribute("aria-label", `Удалить расход «${expense.description}» на ${formatMoney(expense.amount)}`);
+      remove.setAttribute("aria-label", `Удалить расход «${expense.description}» на ${amountText}`);
       remove.addEventListener("click", () => {
         pendingDeletion = { expense, button: remove };
-        $("delete-description").textContent = `Удалить расход «${expense.description}» на ${formatMoney(expense.amount)}?`;
+        $("delete-description").textContent = `Удалить расход «${expense.description}» на ${amountText}?`;
         $("delete-dialog").showModal();
       });
       item.append(top, meta, remove);
       fragment.append(item);
     });
     $("expenses-list").replaceChildren(fragment);
-    renderBalance();
+    renderBalance(summary);
   }
 
   $("cancel-delete").addEventListener("click", () => $("delete-dialog").close());
@@ -320,8 +335,11 @@
     const match = /^(\d+)(?:[.,](\d{1,4}))?$/.exec(input.value.trim());
     // Храним курс в десятитысячных долях тенге для точного пересчёта.
     const rate = match ? Number(match[1] + (match[2] ?? "").padEnd(4, "0")) : 0;
-    const error = !Number.isSafeInteger(rate) ? "Курс слишком велик для точного расчёта." :
+    let error = !Number.isSafeInteger(rate) ? "Курс слишком велик для точного расчёта." :
       rate === 0 ? "Введите курс больше нуля, до четырёх знаков после запятой." : "";
+    if (!error && summarizeExpenses(state.expenses, rate) === null) {
+      error = "При таком курсе отдельный расход меньше 1 ₸ или итог слишком велик.";
+    }
     $("rate-status").textContent = "";
     $("rate-error").textContent = error;
     input.setAttribute("aria-invalid", String(Boolean(error)));
@@ -334,8 +352,25 @@
       return;
     }
     input.value = formatRate(rate);
+    if ($("currency").value === "JPY") clearCurrencyError();
+    renderExpenses();
     $("rate-status").textContent = "Курс сохранён.";
   });
+
+  function updateAmountLabel() {
+    $("amount-label").textContent = $("currency").value === "JPY" ? "Сумма, ¥" : "Сумма, ₸";
+  }
+
+  function clearCurrencyError() {
+    $("currency-error").textContent = "";
+    $("currency").removeAttribute("aria-invalid");
+  }
+
+  $("currency").addEventListener("change", () => {
+    updateAmountLabel();
+    clearCurrencyError();
+  });
+  window.addEventListener("pageshow", updateAmountLabel);
 
   $("expense-form").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -345,13 +380,24 @@
     const payer = $("payer").value;
     const category = $("category").value;
     const description = $("description").value.trim();
+    const currency = $("currency").value;
+    const expense = { payer: Number(payer), amount, description, category, currency };
+    const expenses = [expense, ...state.expenses];
     const errors = {
       payer: !state.participants.some((_, index) => String(index) === payer) ? "Выберите участника." : "",
-      amount: amount === null ? "Введите целую сумму больше нуля, например 15 000." :
-        !Number.isSafeInteger(totalOf(state.expenses) + amount) ? "Сумма слишком велика для точного подсчёта итога." : "",
+      category: !Object.hasOwn(categories, category) ? "Выберите категорию." : "",
+      currency: currency !== "KZT" && currency !== "JPY" ? "Выберите валюту." :
+        currency === "JPY" && state.yenRateUnits === undefined ? "Сначала сохраните курс иены" : "",
+      amount: amount === null ? "Введите целую сумму больше нуля, например 15 000." : "",
       description: !description ? "Напишите, за что заплатили." : "",
-      category: !Object.hasOwn(categories, category) ? "Выберите категорию." : ""
     };
+    if (!errors.currency && !errors.amount) {
+      if (amountInTenge(expense, state.yenRateUnits) < 1) {
+        errors.amount = "По этому курсу расход меньше 1 ₸.";
+      } else if (summarizeExpenses(expenses, state.yenRateUnits) === null) {
+        errors.amount = "Сумма слишком велика для точного подсчёта итога.";
+      }
+    }
     let firstInvalid;
     Object.entries(errors).forEach(([id, message]) => {
       $(`${id}-error`).textContent = message;
@@ -362,8 +408,7 @@
       firstInvalid.focus();
       return;
     }
-    const expense = { payer: Number(payer), amount, description, category };
-    if (persist({ ...state, expenses: [expense, ...state.expenses] })) {
+    if (persist({ ...state, expenses })) {
       renderExpenses();
       $("amount").value = "";
       $("description").value = "";

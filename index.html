@@ -67,16 +67,6 @@
               <p id="payer-error" class="error" role="alert"></p>
             </div>
             <div class="field">
-              <label for="amount">Сумма, ₸</label>
-              <input id="amount" type="text" inputmode="numeric" placeholder="15 000" required aria-describedby="amount-error">
-              <p id="amount-error" class="error" role="alert"></p>
-            </div>
-            <div class="field">
-              <label for="description">За что</label>
-              <input id="description" type="text" maxlength="200" placeholder="Например, ужин" required aria-describedby="description-error">
-              <p id="description-error" class="error" role="alert"></p>
-            </div>
-            <div class="field">
               <label for="category">Категория</label>
               <select id="category" required aria-describedby="category-error">
                 <option value="">Выберите категорию</option>
@@ -87,6 +77,24 @@
                 <option value="other">Другое</option>
               </select>
               <p id="category-error" class="error" role="alert"></p>
+            </div>
+            <div class="field">
+              <label for="currency">Валюта</label>
+              <select id="currency" aria-describedby="currency-error">
+                <option value="KZT">₸</option>
+                <option value="JPY">¥</option>
+              </select>
+              <p id="currency-error" class="error" role="alert"></p>
+            </div>
+            <div class="field">
+              <label for="amount" id="amount-label">Сумма, ₸</label>
+              <input id="amount" type="text" inputmode="numeric" placeholder="15 000" required aria-describedby="amount-error">
+              <p id="amount-error" class="error" role="alert"></p>
+            </div>
+            <div class="field">
+              <label for="description">За что</label>
+              <input id="description" type="text" maxlength="200" placeholder="Например, ужин" required aria-describedby="description-error">
+              <p id="description-error" class="error" role="alert"></p>
             </div>
           </div>
           <button class="submit-expense" type="submit">Добавить расход</button>
