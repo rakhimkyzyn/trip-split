@@ -34,6 +34,7 @@ select {
   background-repeat: no-repeat;
   background-size: 5px 5px;
 }
+#payer { overflow: hidden; text-overflow: ellipsis; }
 button { border: 1px solid transparent; padding: 11px 20px; cursor: pointer; color: #fff; background: #24634e; font-weight: 600; }
 button:hover { background: #194e3c; }
 button.secondary { background: #eff4ef; border-color: #d3dfd7; color: #285b48; }
