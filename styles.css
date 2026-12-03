@@ -52,6 +52,7 @@ button:disabled { opacity: .5; cursor: default; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .submit-expense { margin-top: 24px; width: 100%; }
 .save-status { font-size: 14px; color: #24634e; margin: 12px 0 0; }
+.save-status.is-unsaved { color: #a33323; }
 .history { margin-top: 36px; }
 .history-heading { display: flex; gap: 20px; justify-content: space-between; align-items: center; margin-bottom: 20px; }
 .history-heading h2 { margin: 0; }

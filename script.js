@@ -331,6 +331,12 @@
     }
   });
 
+  const rateStatus = $("rate-status");
+  $("yen-rate").addEventListener("input", () => {
+    rateStatus.textContent = "Курс не сохранён — нажмите «Сохранить курс»";
+    rateStatus.classList.add("is-unsaved");
+  });
+
   $("rate-form").addEventListener("submit", (event) => {
     event.preventDefault();
     if (!state.participants.length) return;
@@ -345,7 +351,7 @@
     if (!error && summarizeExpenses(state.expenses, rate) === null) {
       error = "При таком курсе отдельный расход меньше 1 ₸ или итог слишком велик.";
     }
-    $("rate-status").textContent = "";
+    if (!rateStatus.classList.contains("is-unsaved")) rateStatus.textContent = "";
     $("rate-error").textContent = error;
     input.setAttribute("aria-invalid", String(Boolean(error)));
     if (error) {
@@ -359,7 +365,8 @@
     input.value = formatRate(rate);
     if ($("currency").value === "JPY") clearCurrencyError();
     renderExpenses();
-    $("rate-status").textContent = "Курс сохранён.";
+    rateStatus.classList.remove("is-unsaved");
+    rateStatus.textContent = "Курс сохранён.";
   });
 
   function updateAmountLabel() {
