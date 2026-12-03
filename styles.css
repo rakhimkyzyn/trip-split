@@ -50,6 +50,11 @@ button:disabled { opacity: .5; cursor: default; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 12px 0; }
 .chips li { background: #e6ecdf; border-radius: 100px; padding: 6px 14px; font-size: 14px; max-width: 100%; overflow-wrap: anywhere; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.split-people { min-width: 0; margin: 20px 0 0; padding: 0; border: 0; }
+.split-people legend { padding: 0; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+.split-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.split-option { display: flex; align-items: center; gap: 10px; min-height: 48px; margin: 0; padding: 4px 10px; border: 1px solid #b5c7bf; border-radius: 10px; overflow-wrap: anywhere; cursor: pointer; }
+.split-option input { flex: 0 0 auto; width: 44px; min-height: 44px; margin: 0; padding: 0; accent-color: #24634e; }
 .submit-expense { margin-top: 24px; width: 100%; }
 .save-status { font-size: 14px; color: #24634e; margin: 12px 0 0; }
 .save-status.is-unsaved { color: #a33323; }
@@ -90,6 +95,7 @@ footer { text-align: center; color: #68796e; font-size: 13px; padding: 32px 0 8p
   .page { padding: 28px 16px 20px; }
   .card { padding: 22px 18px; border-radius: 16px; }
   .form-grid { grid-template-columns: 1fr; gap: 18px; }
+  .split-options { grid-template-columns: 1fr; }
   .setup-actions { flex-direction: column; }
   .name-row { flex-wrap: wrap; }
   .name-row .field { flex-basis: 100%; }

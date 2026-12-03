@@ -49,17 +49,34 @@
     return fraction ? `${digits.slice(0, -4)},${fraction}` : digits.slice(0, -4);
   }
 
-  function calculateBalance(participants, { total, entries }) {
-    const remainder = total % participants.length;
-    const baseShare = (total - remainder) / participants.length;
+  function calculateBalance(participants, { entries }) {
+    const everyone = participants.map((_, index) => index);
     const paid = participants.map(() => 0);
-    entries.forEach(({ expense, tenge }) => { paid[expense.payer] += tenge; });
+    const shares = participants.map(() => 0);
+    const groups = new Map();
+    for (const { expense, tenge } of entries) {
+      paid[expense.payer] += tenge;
+      const members = expense.splitBetween ?? everyone;
+      const key = members.join(",");
+      const group = groups.get(key) ?? { members, total: 0 };
+      group.total += tenge;
+      groups.set(key, group);
+    }
+
+    let hasRemainder = false;
+    for (const { members, total } of groups.values()) {
+      const remainder = total % members.length;
+      const baseShare = (total - remainder) / members.length;
+      hasRemainder ||= remainder > 0;
+      members.forEach((id, position) => {
+        shares[id] += baseShare + (position < remainder ? 1 : 0);
+      });
+    }
     return {
-      remainder,
-      rows: participants.map((name, index) => {
-        const share = baseShare + (index < remainder ? 1 : 0);
-        return { name, paid: paid[index], share, difference: paid[index] - share };
-      })
+      hasRemainder,
+      rows: participants.map((name, index) => ({
+        name, paid: paid[index], share: shares[index], difference: paid[index] - shares[index]
+      }))
     };
   }
 
@@ -100,7 +117,7 @@
   }
 
   function renderBalance(summary) {
-    const { rows, remainder } = calculateBalance(state.participants, summary);
+    const { rows, hasRemainder } = calculateBalance(state.participants, summary);
     const fragment = document.createDocumentFragment();
     rows.forEach((row) => {
       const item = document.createElement("li");
@@ -123,7 +140,7 @@
       fragment.append(item);
     });
     $("balance-list").replaceChildren(fragment);
-    $("rounding-note").hidden = remainder === 0;
+    $("rounding-note").hidden = !hasRemainder;
 
     const transfers = minimumTransfers(rows.map((row) => row.difference));
     const transferItems = document.createDocumentFragment();
@@ -150,6 +167,12 @@
       if (!Number.isSafeInteger(expense.amount) || expense.amount <= 0) return false;
       if (typeof expense.description !== "string" || !expense.description.trim()) return false;
       if (Object.hasOwn(expense, "currency") && expense.currency !== "KZT" && expense.currency !== "JPY") return false;
+      if (Object.hasOwn(expense, "splitBetween")) {
+        const members = expense.splitBetween;
+        if (!Array.isArray(members) || members.length === 0 ||
+            !members.every((id, index) => Number.isInteger(id) && names[id] &&
+              (index === 0 || id > members[index - 1]))) return false;
+      }
       return Object.hasOwn(categories, expense.category);
     }) && summarizeExpenses(value.expenses, value.yenRateUnits) !== null;
   }
@@ -230,6 +253,16 @@
       option.value = String(index);
       option.textContent = name;
       $("payer").append(option);
+      const label = document.createElement("label");
+      label.className = "split-option";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.value = String(index);
+      checkbox.defaultChecked = true;
+      const caption = document.createElement("span");
+      caption.textContent = name;
+      label.append(checkbox, caption);
+      $("split-options").append(label);
     });
     renderExpenses();
   }
@@ -384,6 +417,13 @@
   });
   window.addEventListener("pageshow", updateAmountLabel);
 
+  $("split-people").addEventListener("change", (event) => {
+    if (event.target.checked) {
+      $("split-people-error").textContent = "";
+      $("split-people").removeAttribute("aria-invalid");
+    }
+  });
+
   $("expense-form").addEventListener("submit", (event) => {
     event.preventDefault();
     if (!state.participants.length) return;
@@ -393,7 +433,9 @@
     const category = $("category").value;
     const description = $("description").value.trim();
     const currency = $("currency").value;
-    const expense = { payer: Number(payer), amount, description, category, currency };
+    const splitOptions = Array.from($("split-options").querySelectorAll("input"));
+    const splitBetween = splitOptions.filter((input) => input.checked).map((input) => Number(input.value));
+    const expense = { payer: Number(payer), amount, description, category, currency, splitBetween };
     const expenses = [expense, ...state.expenses];
     const errors = {
       payer: !state.participants.some((_, index) => String(index) === payer) ? "Выберите участника." : "",
@@ -402,6 +444,7 @@
         currency === "JPY" && state.yenRateUnits === undefined ? "Сначала сохраните курс иены" : "",
       amount: amount === null ? "Введите целую сумму больше нуля, например 15 000." : "",
       description: !description ? "Напишите, за что заплатили." : "",
+      "split-people": splitBetween.length === 0 ? "Выберите хотя бы одного участника" : "",
     };
     if (!errors.currency && !errors.amount) {
       if (amountInTenge(expense, state.yenRateUnits) < 1) {
@@ -414,7 +457,7 @@
     Object.entries(errors).forEach(([id, message]) => {
       $(`${id}-error`).textContent = message;
       $(id).setAttribute("aria-invalid", String(Boolean(message)));
-      if (message && !firstInvalid) firstInvalid = $(id);
+      if (message && !firstInvalid) firstInvalid = id === "split-people" ? splitOptions[0] : $(id);
     });
     if (firstInvalid) {
       firstInvalid.focus();
@@ -424,6 +467,7 @@
       renderExpenses();
       $("amount").value = "";
       $("description").value = "";
+      splitOptions.forEach((input) => { input.checked = true; });
       $("save-status").textContent = "Расход сохранён.";
       $("amount").focus();
     }

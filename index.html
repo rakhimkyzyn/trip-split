@@ -37,7 +37,6 @@
       <section class="participants-summary" aria-label="Участники поездки">
         <p class="eyebrow">Участники</p>
         <ul id="participants-list" class="chips"></ul>
-        <p class="muted small">Все расходы — общие, поровну на каждого.</p>
       </section>
 
       <section class="card rate-card" aria-label="Курс иены">
@@ -97,6 +96,11 @@
               <p id="description-error" class="error" role="alert"></p>
             </div>
           </div>
+          <fieldset id="split-people" class="split-people" aria-describedby="split-people-error">
+            <legend>На кого делим</legend>
+            <div id="split-options" class="split-options"></div>
+            <p id="split-people-error" class="error" role="alert"></p>
+          </fieldset>
           <button class="submit-expense" type="submit">Добавить расход</button>
           <p id="save-status" class="save-status" role="status"></p>
         </form>
@@ -117,7 +121,7 @@
       <section class="balance" aria-labelledby="balance-title">
         <h2 id="balance-title">Баланс</h2>
         <ul id="balance-list" class="balance-list"></ul>
-        <p id="rounding-note" class="muted small" hidden>Остаток от деления распределён по 1 ₸ первым участникам в порядке списка.</p>
+        <p id="rounding-note" class="muted small" hidden>Остаток от деления распределён по 1 ₸ первым из тех, на кого делится сумма, в порядке списка.</p>
       </section>
 
       <section class="settlement" aria-labelledby="transfers-title">
