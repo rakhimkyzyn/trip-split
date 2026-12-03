@@ -2,6 +2,7 @@
 
 (() => {
   const STORAGE_KEY = "trip-split-v1";
+  const MAX_SAFE_INTEGER_DIGITS = String(Number.MAX_SAFE_INTEGER).length;
   const categories = {
     housing: "Жильё", food: "Еда", transport: "Транспорт",
     entertainment: "Развлечения", other: "Другое"
@@ -18,7 +19,9 @@
   function parseAmount(value) {
     const text = value.trim();
     if (!/^(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)$/.test(text)) return null;
-    const amount = Number(text.replace(/[ \u00a0\u202f]/g, ""));
+    const digits = text.replace(/[ \u00a0\u202f]/g, "");
+    if (digits.length > MAX_SAFE_INTEGER_DIGITS) return null;
+    const amount = Number(digits);
     return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
   }
 
@@ -334,8 +337,10 @@
     const input = $("yen-rate");
     const match = /^(\d+)(?:[.,](\d{1,4}))?$/.exec(input.value.trim());
     // Храним курс в десятитысячных долях тенге для точного пересчёта.
-    const rate = match ? Number(match[1] + (match[2] ?? "").padEnd(4, "0")) : 0;
-    let error = !Number.isSafeInteger(rate) ? "Курс слишком велик для точного расчёта." :
+    const digits = match ? match[1] + (match[2] ?? "").padEnd(4, "0") : "";
+    const tooLong = digits.length > MAX_SAFE_INTEGER_DIGITS;
+    const rate = tooLong ? 0 : Number(digits);
+    let error = tooLong || !Number.isSafeInteger(rate) ? "Курс слишком велик для точного расчёта." :
       rate === 0 ? "Введите курс больше нуля, до четырёх знаков после запятой." : "";
     if (!error && summarizeExpenses(state.expenses, rate) === null) {
       error = "При таком курсе отдельный расход меньше 1 ₸ или итог слишком велик.";
