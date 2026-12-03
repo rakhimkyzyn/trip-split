@@ -294,6 +294,12 @@
       category.className = "category-tag";
       category.textContent = categories[expense.category];
       meta.append(payer, category);
+      const splitMeta = document.createElement("p");
+      splitMeta.className = "expense-meta";
+      const splitNames = document.createElement("span");
+      const names = expense.splitBetween?.map((id) => state.participants[id]) ?? state.participants;
+      splitNames.textContent = `На кого разделён: ${names.join(", ")}`;
+      splitMeta.append(splitNames);
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "secondary delete-expense";
@@ -304,7 +310,7 @@
         $("delete-description").textContent = `Удалить расход «${expense.description}» на ${amountText}?`;
         $("delete-dialog").showModal();
       });
-      item.append(top, meta, remove);
+      item.append(top, meta, splitMeta, remove);
       fragment.append(item);
     });
     $("expenses-list").replaceChildren(fragment);
