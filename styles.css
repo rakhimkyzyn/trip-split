@@ -38,6 +38,7 @@ button:disabled { opacity: .5; cursor: default; }
 .notice { padding: 16px; color: #82351e; background: #fff0df; border: 1px solid #dfb99c; border-radius: 12px; }
 .setup-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 .participants-summary { margin-bottom: 28px; }
+.rate-card { margin-bottom: 28px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 12px 0; }
 .chips li { background: #e6ecdf; border-radius: 100px; padding: 6px 14px; font-size: 14px; max-width: 100%; overflow-wrap: anywhere; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }

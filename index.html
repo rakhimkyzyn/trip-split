@@ -40,6 +40,21 @@
         <p class="muted small">Все расходы — общие, поровну на каждого.</p>
       </section>
 
+      <section class="card rate-card" aria-label="Курс иены">
+        <form id="rate-form" novalidate>
+          <div class="form-grid">
+            <div class="field">
+              <label for="yen-rate">Курс: 1 ¥ = … ₸</label>
+              <input id="yen-rate" type="text" inputmode="decimal" autocomplete="off" aria-describedby="rate-note rate-error">
+              <p id="rate-error" class="error" role="alert"></p>
+            </div>
+          </div>
+          <p id="rate-note" class="muted small">Курс применяется ко всем расходам в иенах. Каждый расход округляется до целого тенге, половина округляется вверх.</p>
+          <button type="submit">Сохранить курс</button>
+          <p id="rate-status" class="save-status" role="status"></p>
+        </form>
+      </section>
+
       <section class="card" aria-labelledby="expense-title">
         <h2 id="expense-title">Добавить расход</h2>
         <form id="expense-form" novalidate>

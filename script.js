@@ -26,6 +26,12 @@
     return expenses.reduce((sum, expense) => sum + expense.amount, 0);
   }
 
+  function formatRate(rate) {
+    const digits = String(rate).padStart(5, "0");
+    const fraction = digits.slice(-4).replace(/0+$/, "");
+    return fraction ? `${digits.slice(0, -4)},${fraction}` : digits.slice(0, -4);
+  }
+
   function calculateBalance(participants, expenses) {
     const total = totalOf(expenses);
     const remainder = total % participants.length;
@@ -117,6 +123,8 @@
 
   function validStoredState(value) {
     if (!value || !Array.isArray(value.participants) || !Array.isArray(value.expenses)) return false;
+    if (Object.hasOwn(value, "yenRateUnits") &&
+        (!Number.isSafeInteger(value.yenRateUnits) || value.yenRateUnits <= 0)) return false;
     const names = value.participants;
     if (names.length < 3 || names.length > 6) return false;
     if (!names.every((name) => typeof name === "string" && name.trim() && name === name.trim())) return false;
@@ -198,6 +206,7 @@
   function renderTrip() {
     $("setup").hidden = true;
     $("trip").hidden = false;
+    $("yen-rate").value = state.yenRateUnits === undefined ? "" : formatRate(state.yenRateUnits);
     $("participants-list").replaceChildren();
     state.participants.forEach((name, index) => {
       const chip = document.createElement("li");
@@ -268,7 +277,7 @@
     }
     const expenses = state.expenses.filter((_, position) => position !== index);
     $("save-status").textContent = "";
-    if (persist({ participants: state.participants, expenses }, "Расход не удалён.")) {
+    if (persist({ ...state, expenses }, "Расход не удалён.")) {
       renderExpenses();
       $("save-status").textContent = "Расход удалён.";
     }
@@ -304,6 +313,30 @@
     }
   });
 
+  $("rate-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!state.participants.length) return;
+    const input = $("yen-rate");
+    const match = /^(\d+)(?:[.,](\d{1,4}))?$/.exec(input.value.trim());
+    // Храним курс в десятитысячных долях тенге для точного пересчёта.
+    const rate = match ? Number(match[1] + (match[2] ?? "").padEnd(4, "0")) : 0;
+    const error = !Number.isSafeInteger(rate) ? "Курс слишком велик для точного расчёта." :
+      rate === 0 ? "Введите курс больше нуля, до четырёх знаков после запятой." : "";
+    $("rate-status").textContent = "";
+    $("rate-error").textContent = error;
+    input.setAttribute("aria-invalid", String(Boolean(error)));
+    if (error) {
+      input.focus();
+      return;
+    }
+    if (!persist({ ...state, yenRateUnits: rate }, "Курс не сохранён.")) {
+      $("rate-error").textContent = "Не удалось сохранить курс. Попробуйте ещё раз.";
+      return;
+    }
+    input.value = formatRate(rate);
+    $("rate-status").textContent = "Курс сохранён.";
+  });
+
   $("expense-form").addEventListener("submit", (event) => {
     event.preventDefault();
     if (!state.participants.length) return;
@@ -330,7 +363,7 @@
       return;
     }
     const expense = { payer: Number(payer), amount, description, category };
-    if (persist({ participants: state.participants, expenses: [expense, ...state.expenses] })) {
+    if (persist({ ...state, expenses: [expense, ...state.expenses] })) {
       renderExpenses();
       $("amount").value = "";
       $("description").value = "";
