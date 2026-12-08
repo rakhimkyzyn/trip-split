@@ -90,6 +90,7 @@ dialog h2 { margin-bottom: 12px; }
 .balance-person dt { color: #5f706a; font-size: 14px; }
 .balance-person dd { margin: 4px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .transfers-list:empty { display: none; }
+#transfers-empty:not([hidden]) + .transfers-list:not(:empty) { margin-top: 12px; }
 .transfers-list li {
   display: flex;
   flex-wrap: wrap;

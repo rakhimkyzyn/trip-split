@@ -11,7 +11,6 @@
   let state = { participants: [], expenses: [] };
   let storageReadable = true;
   let pendingDeletion = null;
-  const sessionPayments = new Map();
   const paymentDateFormat = new Intl.DateTimeFormat("ru-RU", {
     day: "2-digit", month: "2-digit", year: "numeric"
   });
@@ -120,6 +119,14 @@
     return best;
   }
 
+  function calculateTransfers(rows) {
+    return minimumTransfers(rows.map((row) => row.difference));
+  }
+
+  function sameTransfer(first, second) {
+    return first.from === second.from && first.to === second.to && first.amount === second.amount;
+  }
+
   function renderBalance(summary) {
     const { rows, hasRemainder } = calculateBalance(state.participants, summary);
     const fragment = document.createDocumentFragment();
@@ -146,16 +153,23 @@
     $("balance-list").replaceChildren(fragment);
     $("rounding-note").hidden = !hasRemainder;
 
-    const transfers = minimumTransfers(rows.map((row) => row.difference));
+    const transfers = calculateTransfers(rows);
     const transferItems = document.createDocumentFragment();
-    transfers.forEach((transfer) => transferItems.append(createTransferItem(transfer)));
+    transfers.forEach((transfer) => transferItems.append(createTransferItem(transfer, transfers)));
     $("transfers-list").replaceChildren(transferItems);
-    $("transfers-empty").hidden = transfers.length > 0;
-    $("transfers-empty").textContent = state.expenses.length ? "Все рассчитались" : "Расходов пока нет";
+    updateTransferStatus(transfers);
   }
 
-  function createTransferItem({ from, to, amount }) {
-    const key = `${from}:${to}:${amount}`;
+  function updateTransferStatus(transfers) {
+    const status = $("transfers-empty");
+    status.hidden = !transfers.every((transfer) =>
+      state.payments?.some((payment) => sameTransfer(payment, transfer)));
+    const message = state.expenses.length ? "Все рассчитались" : "Расходов пока нет";
+    if (status.textContent !== message) status.textContent = message;
+  }
+
+  function createTransferItem(transfer, transfers) {
+    const { from, to, amount } = transfer;
     const item = document.createElement("li");
     const details = document.createElement("div");
     details.className = "transfer-details";
@@ -167,8 +181,8 @@
     button.type = "button";
     button.className = "secondary";
 
+    let payment = state.payments?.find((entry) => sameTransfer(entry, transfer));
     function updateItem() {
-      const payment = sessionPayments.get(key);
       description.classList.toggle("transfer-paid", Boolean(payment));
       date.hidden = !payment;
       date.textContent = payment ? `Оплачено ${paymentDateFormat.format(payment.paidOn)}` : "";
@@ -177,12 +191,14 @@
     }
 
     button.addEventListener("click", () => {
-      if (sessionPayments.has(key)) {
-        sessionPayments.delete(key);
-      } else {
-        sessionPayments.set(key, { from, to, amount, paidOn: new Date() });
-      }
+      const nextPayment = payment ? undefined : { ...transfer, paidOn: Date.now() };
+      const payments = payment
+        ? state.payments.filter((entry) => entry !== payment)
+        : [...(state.payments ?? []), nextPayment];
+      if (!persist({ ...state, payments }, "Отметка об оплате не изменена.")) return;
+      payment = nextPayment;
       updateItem();
+      updateTransferStatus(transfers);
     });
     details.append(description, date);
     item.append(details, button);
@@ -198,6 +214,13 @@
     if (names.length < 3 || names.length > 6) return false;
     if (!names.every((name) => typeof name === "string" && name.trim() && name === name.trim())) return false;
     if (new Set(names.map((name) => name.toLocaleLowerCase("ru"))).size !== names.length) return false;
+    if (Object.hasOwn(value, "payments") &&
+        (!Array.isArray(value.payments) || !value.payments.every((payment, index) =>
+          payment && Number.isInteger(payment.from) && names[payment.from] &&
+          Number.isInteger(payment.to) && names[payment.to] && payment.from !== payment.to &&
+          Number.isSafeInteger(payment.amount) && payment.amount > 0 &&
+          Number.isSafeInteger(payment.paidOn) && !Number.isNaN(new Date(payment.paidOn).getTime()) &&
+          value.payments.findIndex((entry) => entry && sameTransfer(entry, payment)) === index))) return false;
     return value.expenses.every((expense) => {
       if (!expense || !Number.isInteger(expense.payer) || !names[expense.payer]) return false;
       if (!Number.isSafeInteger(expense.amount) || expense.amount <= 0) return false;
@@ -229,6 +252,17 @@
       storageMessage(`Не удалось сохранить данные. Проверьте, разрешено ли браузеру хранить данные, и попробуйте ещё раз. ${failureMessage}`);
       return false;
     }
+  }
+
+  function persistRecalculation(nextState, failureMessage) {
+    if (nextState.payments?.length) {
+      const summary = summarizeExpenses(nextState.expenses, nextState.yenRateUnits);
+      const { rows } = calculateBalance(nextState.participants, summary);
+      const transfers = calculateTransfers(rows);
+      nextState.payments = nextState.payments.filter((payment) =>
+        transfers.some((transfer) => sameTransfer(transfer, payment)));
+    }
+    return persist(nextState, failureMessage);
   }
 
   function addNameField() {
@@ -370,7 +404,7 @@
     }
     const expenses = state.expenses.filter((_, position) => position !== index);
     $("save-status").textContent = "";
-    if (persist({ ...state, expenses }, "Расход не удалён.")) {
+    if (persistRecalculation({ ...state, expenses }, "Расход не удалён.")) {
       renderExpenses();
       $("save-status").textContent = "Расход удалён.";
     }
@@ -433,7 +467,7 @@
       input.focus();
       return;
     }
-    if (!persist({ ...state, yenRateUnits: rate }, "Курс не сохранён.")) {
+    if (!persistRecalculation({ ...state, yenRateUnits: rate }, "Курс не сохранён.")) {
       $("rate-error").textContent = "Не удалось сохранить курс. Попробуйте ещё раз.";
       return;
     }
@@ -505,7 +539,7 @@
       firstInvalid.focus();
       return;
     }
-    if (persist({ ...state, expenses })) {
+    if (persistRecalculation({ ...state, expenses })) {
       renderExpenses();
       $("amount").value = "";
       $("description").value = "";
