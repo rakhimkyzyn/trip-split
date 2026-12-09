@@ -323,16 +323,10 @@
       option.value = String(index);
       option.textContent = name;
       $("payer").append(option);
-      const label = document.createElement("label");
-      label.className = "split-option";
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.value = String(index);
-      checkbox.defaultChecked = true;
-      const caption = document.createElement("span");
-      caption.textContent = name;
-      label.append(checkbox, caption);
-      $("split-options").append(label);
+      const splitOption = $("split-option-template").content.cloneNode(true);
+      splitOption.querySelector("input").value = String(index);
+      splitOption.querySelector("span").textContent = name;
+      $("split-options").append(splitOption);
     });
     renderExpenses();
   }

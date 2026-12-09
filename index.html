@@ -13,6 +13,9 @@
     @theme {
       --color-surface: #fff;
       --color-outline: #dce4da;
+      --color-outline-variant: #b5c7bf;
+      --color-primary: #24634e;
+      --text-label-large: 0.875rem;
       --shadow-level-1: 0 4px 20px #203c3805;
     }
   </style>
@@ -67,7 +70,7 @@
           <section class="card" aria-labelledby="expense-title">
             <h2 id="expense-title">Добавить расход</h2>
             <form id="expense-form" novalidate>
-              <div class="form-grid">
+              <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div class="field">
                   <label for="payer">Кто заплатил</label>
                   <select id="payer" required aria-describedby="payer-error">
@@ -100,15 +103,21 @@
                   <input id="amount" type="text" inputmode="numeric" placeholder="15 000" required aria-describedby="amount-error">
                   <p id="amount-error" class="error" role="alert"></p>
                 </div>
-                <div class="field">
+                <div class="field md:col-span-2">
                   <label for="description">За что</label>
                   <input id="description" type="text" maxlength="200" placeholder="Например, ужин" required aria-describedby="description-error">
                   <p id="description-error" class="error" role="alert"></p>
                 </div>
               </div>
-              <fieldset id="split-people" class="split-people" aria-describedby="split-people-error">
-                <legend>На кого делим</legend>
-                <div id="split-options" class="split-options"></div>
+              <fieldset id="split-people" class="m-0 mt-6 min-w-0 border-0 p-0" aria-describedby="split-people-error">
+                <legend class="mb-2 p-0 text-label-large font-semibold">На кого делим</legend>
+                <div id="split-options" class="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2"></div>
+                <template id="split-option-template">
+                  <label class="m-0 flex min-h-12 min-w-11 cursor-pointer items-center gap-2 rounded-lg border border-solid border-outline-variant px-2 text-label-large">
+                    <input class="m-0 size-11 min-h-11 shrink-0 cursor-pointer p-0 accent-primary" type="checkbox" checked>
+                    <span class="min-w-0 wrap-anywhere"></span>
+                  </label>
+                </template>
                 <p id="split-people-error" class="error" role="alert"></p>
               </fieldset>
               <button class="submit-expense" type="submit">Добавить расход</button>
