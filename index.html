@@ -10,12 +10,16 @@
   <style type="text/tailwindcss">
     @import "tailwindcss/theme.css" layer(theme);
     @import "tailwindcss/utilities.css" layer(utilities);
-    @theme { }
+    @theme {
+      --color-surface: #fff;
+      --color-outline: #dce4da;
+      --shadow-level-1: 0 4px 20px #203c3805;
+    }
   </style>
   <script src="script.js" defer></script>
 </head>
 <body>
-  <main class="page">
+  <main class="mx-auto max-w-[820px] px-4 pt-8 pb-6 sm:px-6 sm:pt-12 lg:has-[#trip:not([hidden])]:max-w-7xl">
     <header class="page-header">
       <p class="eyebrow">Наша поездка</p>
       <h1>Общие расходы</h1>
@@ -40,102 +44,106 @@
     </section>
 
     <div id="trip" hidden>
-      <section class="participants-summary" aria-label="Участники поездки">
+      <section class="mb-8" aria-label="Участники поездки">
         <p class="eyebrow">Участники</p>
         <ul id="participants-list" class="chips"></ul>
       </section>
 
-      <section class="card rate-card" aria-label="Курс иены">
-        <form id="rate-form" novalidate>
-          <div class="form-grid">
+      <div class="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_1fr] lg:items-start">
+        <section class="rounded-2xl border border-solid border-outline bg-surface p-4 shadow-level-1 sm:p-6 lg:col-start-2 lg:row-start-1" aria-label="Курс иены">
+          <form id="rate-form" novalidate>
             <div class="field">
               <label for="yen-rate">Курс: 1 ¥ = … ₸</label>
               <input id="yen-rate" type="text" inputmode="decimal" autocomplete="off" aria-describedby="rate-note rate-error">
               <p id="rate-error" class="error" role="alert"></p>
             </div>
-          </div>
-          <p id="rate-note" class="muted small">Курс применяется ко всем расходам в иенах. Каждый расход округляется до целого тенге, половина округляется вверх.</p>
-          <button type="submit">Сохранить курс</button>
-          <p id="rate-status" class="save-status" role="status"></p>
-        </form>
-      </section>
+            <p id="rate-note" class="muted small my-4">Курс применяется ко всем расходам в иенах. Каждый расход округляется до целого тенге, половина округляется вверх.</p>
+            <button type="submit">Сохранить курс</button>
+            <p id="rate-status" class="save-status" role="status"></p>
+          </form>
+        </section>
 
-      <section class="card" aria-labelledby="expense-title">
-        <h2 id="expense-title">Добавить расход</h2>
-        <form id="expense-form" novalidate>
-          <div class="form-grid">
-            <div class="field">
-              <label for="payer">Кто заплатил</label>
-              <select id="payer" required aria-describedby="payer-error">
-                <option value="">Выберите участника</option>
-              </select>
-              <p id="payer-error" class="error" role="alert"></p>
-            </div>
-            <div class="field">
-              <label for="category">Категория</label>
-              <select id="category" required aria-describedby="category-error">
-                <option value="">Выберите категорию</option>
-                <option value="housing">Жильё</option>
-                <option value="food">Еда</option>
-                <option value="transport">Транспорт</option>
-                <option value="entertainment">Развлечения</option>
-                <option value="other">Другое</option>
-              </select>
-              <p id="category-error" class="error" role="alert"></p>
-            </div>
-            <div class="field">
-              <label for="currency">Валюта</label>
-              <select id="currency" aria-describedby="currency-error">
-                <option value="KZT">₸</option>
-                <option value="JPY">¥</option>
-              </select>
-              <p id="currency-error" class="error" role="alert"></p>
-            </div>
-            <div class="field">
-              <label for="amount" id="amount-label">Сумма, ₸</label>
-              <input id="amount" type="text" inputmode="numeric" placeholder="15 000" required aria-describedby="amount-error">
-              <p id="amount-error" class="error" role="alert"></p>
-            </div>
-            <div class="field">
-              <label for="description">За что</label>
-              <input id="description" type="text" maxlength="200" placeholder="Например, ужин" required aria-describedby="description-error">
-              <p id="description-error" class="error" role="alert"></p>
-            </div>
-          </div>
-          <fieldset id="split-people" class="split-people" aria-describedby="split-people-error">
-            <legend>На кого делим</legend>
-            <div id="split-options" class="split-options"></div>
-            <p id="split-people-error" class="error" role="alert"></p>
-          </fieldset>
-          <button class="submit-expense" type="submit">Добавить расход</button>
-          <p id="save-status" class="save-status" role="status"></p>
-        </form>
-      </section>
+        <div class="grid gap-8 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          <section class="card" aria-labelledby="expense-title">
+            <h2 id="expense-title">Добавить расход</h2>
+            <form id="expense-form" novalidate>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="payer">Кто заплатил</label>
+                  <select id="payer" required aria-describedby="payer-error">
+                    <option value="">Выберите участника</option>
+                  </select>
+                  <p id="payer-error" class="error" role="alert"></p>
+                </div>
+                <div class="field">
+                  <label for="category">Категория</label>
+                  <select id="category" required aria-describedby="category-error">
+                    <option value="">Выберите категорию</option>
+                    <option value="housing">Жильё</option>
+                    <option value="food">Еда</option>
+                    <option value="transport">Транспорт</option>
+                    <option value="entertainment">Развлечения</option>
+                    <option value="other">Другое</option>
+                  </select>
+                  <p id="category-error" class="error" role="alert"></p>
+                </div>
+                <div class="field">
+                  <label for="currency">Валюта</label>
+                  <select id="currency" aria-describedby="currency-error">
+                    <option value="KZT">₸</option>
+                    <option value="JPY">¥</option>
+                  </select>
+                  <p id="currency-error" class="error" role="alert"></p>
+                </div>
+                <div class="field">
+                  <label for="amount" id="amount-label">Сумма, ₸</label>
+                  <input id="amount" type="text" inputmode="numeric" placeholder="15 000" required aria-describedby="amount-error">
+                  <p id="amount-error" class="error" role="alert"></p>
+                </div>
+                <div class="field">
+                  <label for="description">За что</label>
+                  <input id="description" type="text" maxlength="200" placeholder="Например, ужин" required aria-describedby="description-error">
+                  <p id="description-error" class="error" role="alert"></p>
+                </div>
+              </div>
+              <fieldset id="split-people" class="split-people" aria-describedby="split-people-error">
+                <legend>На кого делим</legend>
+                <div id="split-options" class="split-options"></div>
+                <p id="split-people-error" class="error" role="alert"></p>
+              </fieldset>
+              <button class="submit-expense" type="submit">Добавить расход</button>
+              <p id="save-status" class="save-status" role="status"></p>
+            </form>
+          </section>
 
-      <section class="history" aria-labelledby="history-title">
-        <div class="history-heading">
-          <h2 id="history-title" tabindex="-1">Расходы</h2>
-          <div class="total-block">
-            <span class="muted small">Всего потрачено</span>
-            <strong id="total" aria-live="polite">0 ₸</strong>
-          </div>
+          <section aria-labelledby="history-title">
+            <div class="history-heading">
+              <h2 id="history-title" tabindex="-1">Расходы</h2>
+              <div class="total-block">
+                <span class="muted small">Всего потрачено</span>
+                <strong id="total" aria-live="polite">0 ₸</strong>
+              </div>
+            </div>
+            <p id="empty-state" class="empty-state">Расходов пока нет</p>
+            <ul id="expenses-list" class="expenses-list"></ul>
+          </section>
         </div>
-        <p id="empty-state" class="empty-state">Расходов пока нет</p>
-        <ul id="expenses-list" class="expenses-list"></ul>
-      </section>
 
-      <section class="balance" aria-labelledby="balance-title">
-        <h2 id="balance-title">Баланс</h2>
-        <ul id="balance-list" class="balance-list"></ul>
-        <p id="rounding-note" class="muted small" hidden>Остаток от деления распределён по 1 ₸ первым из тех, на кого делится сумма, в порядке списка.</p>
-      </section>
+        <div class="grid gap-8 lg:col-start-2 lg:row-start-2">
+          <section aria-labelledby="balance-title">
+            <h2 id="balance-title">Баланс</h2>
+            <ul id="balance-list" class="balance-list"></ul>
+            <p id="rounding-note" class="muted small" hidden>Остаток от деления распределён по 1 ₸ первым из тех, на кого делится сумма, в порядке списка.</p>
+          </section>
 
-      <section class="settlement" aria-labelledby="transfers-title">
-        <h2 id="transfers-title">Кто кому переводит</h2>
-        <p class="muted small">Минимальное число переводов, чтобы рассчитаться.</p>
-        <p id="transfers-empty" class="empty-state">Расходов пока нет</p>
-        <ul id="transfers-list" class="transfers-list"></ul>
-      </section>
+          <section aria-labelledby="transfers-title">
+            <h2 id="transfers-title">Кто кому переводит</h2>
+            <p class="muted small">Минимальное число переводов, чтобы рассчитаться.</p>
+            <p id="transfers-empty" class="empty-state">Расходов пока нет</p>
+            <ul id="transfers-list" class="transfers-list"></ul>
+          </section>
+        </div>
+      </div>
     </div>
     <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
       <h2 id="delete-title">Удалить расход?</h2>

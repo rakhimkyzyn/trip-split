@@ -8,7 +8,6 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; }
-.page { max-width: 820px; padding: 48px 24px 24px; margin: 0 auto; }
 .page-header { margin-bottom: 30px; }
 .eyebrow { color: #4d7067; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; margin: 0 0 8px; }
 h1 { margin: 0; font-size: clamp(30px, 5vw, 42px); line-height: 1.2; letter-spacing: -.035em; }
@@ -46,8 +45,6 @@ button:disabled { opacity: .5; cursor: default; }
 .error:empty, .save-status:empty { display: none; }
 .notice { padding: 16px; color: #82351e; background: #fff0df; border: 1px solid #dfb99c; border-radius: 12px; }
 .setup-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
-.participants-summary { margin-bottom: 28px; }
-.rate-card { margin-bottom: 28px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 12px 0; }
 .chips li { background: #e6ecdf; border-radius: 100px; padding: 6px 14px; font-size: 14px; max-width: 100%; overflow-wrap: anywhere; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
@@ -59,7 +56,6 @@ button:disabled { opacity: .5; cursor: default; }
 .submit-expense { margin-top: 24px; width: 100%; }
 .save-status { font-size: 14px; color: #24634e; margin: 12px 0 0; }
 .save-status.is-unsaved { color: #a33323; }
-.history { margin-top: 36px; }
 .history-heading { display: flex; gap: 20px; justify-content: space-between; align-items: center; margin-bottom: 20px; }
 .history-heading h2 { margin: 0; }
 .total-block { text-align: right; min-width: 0; }
@@ -81,7 +77,6 @@ dialog h2 { margin-bottom: 12px; }
 .delete-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 .delete-actions button { flex: 1; }
 .empty-state { margin: 0; border: 1px dashed #bacbbf; border-radius: 14px; padding: 36px 20px; text-align: center; color: #5f706a; }
-.balance, .settlement { margin-top: 36px; }
 .balance-list, .transfers-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
 .balance-person, .transfers-list li { min-width: 0; padding: 20px; border: 1px solid #dce4da; border-radius: 14px; background: #fff; overflow-wrap: anywhere; }
 .balance-person h3 { margin: 0 0 12px; font-size: 17px; }
@@ -105,7 +100,6 @@ dialog h2 { margin-bottom: 12px; }
 .transfers-list button { min-width: 44px; max-width: 100%; }
 footer { text-align: center; color: #68796e; font-size: 13px; padding: 32px 0 8px; }
 @media (max-width: 560px) {
-  .page { padding: 28px 16px 20px; }
   .card { padding: 22px 18px; border-radius: 16px; }
   .form-grid { grid-template-columns: 1fr; gap: 18px; }
   .split-options { grid-template-columns: 1fr; }
