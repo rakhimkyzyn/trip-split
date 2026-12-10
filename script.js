@@ -3,6 +3,7 @@
 (() => {
   const STORAGE_KEY = "trip-split-v1";
   const MAX_SAFE_INTEGER_DIGITS = String(Number.MAX_SAFE_INTEGER).length;
+  const MINIMUM_YEN_EXPENSE_ERROR = "По этому курсу расход меньше 1 ₸.";
   const categories = {
     housing: "Жильё", food: "Еда", transport: "Транспорт",
     entertainment: "Развлечения", other: "Другое"
@@ -512,7 +513,16 @@
       return;
     }
     input.value = formatRate(rate);
-    if ($("currency").value === "JPY") clearCurrencyError();
+    if ($("currency").value === "JPY") {
+      clearCurrencyError();
+      const amountError = $("amount-error");
+      const amount = parseAmount($("amount").value);
+      if (amountError.textContent === MINIMUM_YEN_EXPENSE_ERROR &&
+          amount !== null && amountInTenge({ amount, currency: "JPY" }, rate) >= 1) {
+        amountError.textContent = "";
+        $("amount").removeAttribute("aria-invalid");
+      }
+    }
     renderExpenses();
     rateStatus.classList.remove("is-unsaved");
     rateStatus.textContent = "Курс сохранён.";
@@ -563,7 +573,7 @@
     };
     if (!errors.currency && !errors.amount) {
       if (amountInTenge(expense, state.yenRateUnits) < 1) {
-        errors.amount = "По этому курсу расход меньше 1 ₸.";
+        errors.amount = MINIMUM_YEN_EXPENSE_ERROR;
       } else if (summarizeExpenses(expenses, state.yenRateUnits) === null) {
         errors.amount = "Сумма слишком велика для точного подсчёта итога.";
       }
