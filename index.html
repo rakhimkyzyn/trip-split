@@ -114,11 +114,11 @@
               </div>
               <fieldset id="split-people" class="m-0 mt-6 min-w-0 border-0 p-0" aria-describedby="split-people-error">
                 <legend class="mb-2 p-0 text-label-large font-semibold">На кого делим</legend>
-                <div id="split-options" class="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2"></div>
+                <div id="split-options" class="flex flex-wrap gap-2"></div>
                 <template id="split-option-template">
-                  <label class="m-0 flex min-h-12 min-w-11 cursor-pointer items-center gap-2 rounded-lg border border-solid border-outline-variant px-2 text-label-large">
+                  <label class="m-0 flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-solid border-outline-variant px-2 text-label-large min-[360px]:w-[calc(50%-0.25rem)]">
                     <input class="m-0 size-11 min-h-11 shrink-0 cursor-pointer p-0 accent-primary" type="checkbox" checked>
-                    <span class="min-w-0 wrap-anywhere"></span>
+                    <span class="min-w-0 wrap-anywhere py-2"></span>
                   </label>
                 </template>
                 <p id="split-people-error" class="error" role="alert"></p>
