@@ -15,6 +15,8 @@
       --color-outline: #dce4da;
       --color-outline-variant: #b5c7bf;
       --color-primary: #24634e;
+      --color-on-surface-variant: #5f706a;
+      --text-title-medium: 1.0625rem;
       --text-label-large: 0.875rem;
       --shadow-level-1: 0 4px 20px #203c3805;
     }
@@ -141,15 +143,17 @@
         <div class="grid gap-8 lg:col-start-2 lg:row-start-2">
           <section aria-labelledby="balance-title">
             <h2 id="balance-title">Баланс</h2>
-            <ul id="balance-list" class="balance-list"></ul>
+            <ul id="balance-list" class="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-2"></ul>
             <p id="rounding-note" class="muted small" hidden>Остаток от деления распределён по 1 ₸ первым из тех, на кого делится сумма, в порядке списка.</p>
           </section>
 
-          <section aria-labelledby="transfers-title">
-            <h2 id="transfers-title">Кто кому переводит</h2>
-            <p class="muted small">Минимальное число переводов, чтобы рассчитаться.</p>
+          <section class="grid min-w-0 gap-4" aria-labelledby="transfers-title">
+            <div>
+              <h2 id="transfers-title">Кто кому переводит</h2>
+              <p class="m-0 text-label-large text-on-surface-variant">Минимальное число переводов, чтобы рассчитаться.</p>
+            </div>
             <p id="transfers-empty" class="empty-state">Расходов пока нет</p>
-            <ul id="transfers-list" class="transfers-list"></ul>
+            <ul id="transfers-list" class="m-0 grid list-none gap-4 p-0 empty:hidden"></ul>
           </section>
         </div>
       </div>

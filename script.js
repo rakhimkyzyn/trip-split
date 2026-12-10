@@ -132,17 +132,22 @@
     const fragment = document.createDocumentFragment();
     rows.forEach((row) => {
       const item = document.createElement("li");
-      item.className = "balance-person";
+      item.className = "min-w-0 rounded-xl border border-solid border-outline bg-surface p-4 wrap-anywhere";
       const name = document.createElement("h3");
+      name.className = "m-0 mb-2 text-title-medium font-semibold";
       name.textContent = row.name;
       const details = document.createElement("dl");
+      details.className = "m-0 grid grid-cols-1 gap-2 md:grid-cols-2";
       const status = row.difference > 0 ? "Ему должны" : row.difference < 0 ? "Должен" : "Расчёт закрыт";
       [["Заплатил", formatMoney(row.paid)], ["Доля", formatMoney(row.share)],
         ["Разница", `${status}: ${formatMoney(Math.abs(row.difference))}`]].forEach(([label, value]) => {
         const field = document.createElement("div");
+        field.className = "min-w-0 last:col-span-full";
         const term = document.createElement("dt");
+        term.className = "text-label-large text-on-surface-variant";
         term.textContent = label;
         const amount = document.createElement("dd");
+        amount.className = "m-0 font-semibold tabular-nums";
         amount.textContent = value;
         field.append(term, amount);
         details.append(field);
@@ -171,19 +176,20 @@
   function createTransferItem(transfer, transfers) {
     const { from, to, amount } = transfer;
     const item = document.createElement("li");
+    item.className = "flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-solid border-outline bg-surface p-4 font-semibold wrap-anywhere tabular-nums";
     const details = document.createElement("div");
-    details.className = "transfer-details";
+    details.className = "min-w-0 flex-[1_1_15rem]";
     const description = document.createElement("span");
     description.textContent = `${state.participants[from]} → ${state.participants[to]}: ${formatMoney(amount)}`;
     const date = document.createElement("span");
-    date.className = "transfer-date muted small";
+    date.className = "block text-label-large font-normal text-on-surface-variant";
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "secondary";
+    button.className = "secondary min-w-11 max-w-full";
 
     let payment = state.payments?.find((entry) => sameTransfer(entry, transfer));
     function updateItem() {
-      description.classList.toggle("transfer-paid", Boolean(payment));
+      description.classList.toggle("line-through", Boolean(payment));
       date.hidden = !payment;
       date.textContent = payment ? `Оплачено ${paymentDateFormat.format(payment.paidOn)}` : "";
       button.textContent = payment ? "Отменить отметку" : "Оплачено";

@@ -71,27 +71,6 @@ dialog h2 { margin-bottom: 12px; }
 .delete-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 .delete-actions button { flex: 1; }
 .empty-state { margin: 0; border: 1px dashed #bacbbf; border-radius: 14px; padding: 36px 20px; text-align: center; color: #5f706a; }
-.balance-list, .transfers-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
-.balance-person, .transfers-list li { min-width: 0; padding: 20px; border: 1px solid #dce4da; border-radius: 14px; background: #fff; overflow-wrap: anywhere; }
-.balance-person h3 { margin: 0 0 12px; font-size: 17px; }
-.balance-person dl { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 12px; margin: 0; }
-.balance-person dl > div { min-width: 0; }
-.balance-person dt { color: #5f706a; font-size: 14px; }
-.balance-person dd { margin: 4px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
-.transfers-list:empty { display: none; }
-#transfers-empty:not([hidden]) + .transfers-list:not(:empty) { margin-top: 12px; }
-.transfers-list li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 16px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.transfer-details { flex: 1 1 240px; min-width: 0; }
-.transfer-paid { text-decoration: line-through; }
-.transfer-date { display: block; font-weight: 400; }
-.transfers-list button { min-width: 44px; max-width: 100%; }
 footer { text-align: center; color: #68796e; font-size: 13px; padding: 32px 0 8px; }
 @media (max-width: 560px) {
   .card { padding: 22px 18px; border-radius: 16px; }
@@ -102,6 +81,4 @@ footer { text-align: center; color: #68796e; font-size: 13px; padding: 32px 0 8p
   .expense-top { flex-direction: column; gap: 6px; }
   .expense-amount { overflow-wrap: anywhere; max-width: 100%; }
   .history-heading { gap: 12px; }
-  .balance-person, .transfers-list li { padding: 16px; }
-  .balance-person dl { grid-template-columns: 1fr; }
 }
