@@ -346,11 +346,11 @@
       const item = document.createElement("li");
       item.className = "expense";
       const top = document.createElement("div");
-      top.className = "expense-top";
+      top.className = "flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4";
       const title = document.createElement("h3");
       title.textContent = expense.description;
       const amount = document.createElement("span");
-      amount.className = "expense-amount";
+      amount.className = "max-w-full font-bold wrap-anywhere tabular-nums sm:max-w-1/2 sm:shrink-0 sm:text-right";
       const amountText = expense.currency === "JPY"
         ? `${formatMoney(expense.amount, "¥")} = ${formatMoney(tenge)}`
         : formatMoney(tenge);
