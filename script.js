@@ -491,7 +491,8 @@
   $("rate-form").addEventListener("submit", withLatestState(() => {
     if (!state.participants.length) return;
     const input = $("yen-rate");
-    const match = /^(\d+)(?:[.,](\d{1,4}))?$/.exec(input.value.trim());
+    const normalized = input.value.trim().replace(/^([.,])/, "0$1");
+    const match = /^(\d+)(?:[.,](\d{1,4}))?$/.exec(normalized);
     // Храним курс в десятитысячных долях тенге для точного пересчёта.
     const digits = match ? match[1] + (match[2] ?? "").padEnd(4, "0") : "";
     const tooLong = digits.length > MAX_SAFE_INTEGER_DIGITS;
