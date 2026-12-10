@@ -9,6 +9,7 @@
   };
   const $ = (id) => document.getElementById(id);
   let state = { participants: [], expenses: [] };
+  let storedSnapshot = null;
   let storageReadable = true;
   let pendingDeletion = null;
   const paymentDateFormat = new Intl.DateTimeFormat("ru-RU", {
@@ -195,7 +196,11 @@
     button.textContent = isPaid ? "Отменить отметку" : "Оплачено";
     button.setAttribute("aria-label", `${button.textContent}: ${description.textContent}`);
 
-    button.addEventListener("click", () => {
+    button.addEventListener("click", withLatestState(() => {
+      if (!button.isConnected) {
+        $("save-status").textContent = "Данные обновились. Проверьте список переводов.";
+        return;
+      }
       const previousPayments = state.payments ?? [];
       const payments = isPaid
         ? previousPayments.filter((entry) => entry !== transfer)
@@ -204,7 +209,7 @@
         }];
       if (!persist({ ...state, payments }, "Отметка об оплате не изменена.")) return;
       renderTransfers(differences, isPaid ? index : payments.length - 1);
-    });
+    }));
     details.append(description, date);
     item.append(details, button);
     return item;
@@ -249,10 +254,55 @@
     $("storage-error").hidden = false;
   }
 
+  function refreshStoredState() {
+    if (!storageReadable) return false;
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored === storedSnapshot) return true;
+      const parsed = JSON.parse(stored);
+      if (!validStoredState(parsed)) throw new Error("Invalid saved data");
+      const hadParticipants = state.participants.length > 0;
+      state = parsed;
+      storedSnapshot = stored;
+      if (hadParticipants) {
+        if (!$("rate-status").classList.contains("is-unsaved")) {
+          $("yen-rate").value = state.yenRateUnits === undefined ? "" : formatRate(state.yenRateUnits);
+        }
+        renderExpenses();
+      } else {
+        renderTrip();
+      }
+      return true;
+    } catch {
+      storageReadable = false;
+      storageMessage("Не удалось прочитать сохранённые данные. Проверьте доступ к хранилищу браузера и обновите страницу. Сохранение остановлено, чтобы не потерять прежние записи.");
+      return false;
+    }
+  }
+
+  function withLatestState(change) {
+    return (event) => {
+      event.preventDefault();
+      const update = () => {
+        if (refreshStoredState()) change();
+      };
+      // Блокировка объединяет чтение и запись для вкладок одного браузера.
+      if (navigator.locks) {
+        navigator.locks.request(STORAGE_KEY, update).catch(() => {
+          storageMessage("Не удалось начать сохранение. Обновите страницу и попробуйте ещё раз.");
+        });
+      } else {
+        update();
+      }
+    };
+  }
+
   function persist(nextState, failureMessage = "Запись не добавлена.") {
     if (!storageReadable) return false;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+      const stored = JSON.stringify(nextState);
+      localStorage.setItem(STORAGE_KEY, stored);
+      storedSnapshot = stored;
       state = nextState;
       $("storage-error").hidden = true;
       return true;
@@ -386,10 +436,11 @@
     if (button?.isConnected) button.focus();
     else $("history-title").focus();
   });
-  $("confirm-delete").addEventListener("click", () => {
+  $("confirm-delete").addEventListener("click", withLatestState(() => {
     if (!pendingDeletion) return;
     const index = state.expenses.indexOf(pendingDeletion.expense);
     if (index === -1) {
+      $("save-status").textContent = "Данные обновились. Проверьте список расходов.";
       $("delete-dialog").close();
       return;
     }
@@ -400,12 +451,11 @@
       $("save-status").textContent = "Расход удалён.";
     }
     $("delete-dialog").close();
-  });
+  }));
 
   $("add-person").addEventListener("click", () => addNameField()?.focus());
 
-  $("participants-form").addEventListener("submit", (event) => {
-    event.preventDefault();
+  $("participants-form").addEventListener("submit", withLatestState(() => {
     if (state.participants.length) return;
     const fields = Array.from($("name-fields").querySelectorAll("input"));
     const names = fields.map((input) => input.value.trim());
@@ -429,7 +479,7 @@
       renderTrip();
       $("payer").focus();
     }
-  });
+  }));
 
   const rateStatus = $("rate-status");
   $("yen-rate").addEventListener("input", () => {
@@ -437,8 +487,7 @@
     rateStatus.classList.add("is-unsaved");
   });
 
-  $("rate-form").addEventListener("submit", (event) => {
-    event.preventDefault();
+  $("rate-form").addEventListener("submit", withLatestState(() => {
     if (!state.participants.length) return;
     const input = $("yen-rate");
     const match = /^(\d+)(?:[.,](\d{1,4}))?$/.exec(input.value.trim());
@@ -467,7 +516,7 @@
     renderExpenses();
     rateStatus.classList.remove("is-unsaved");
     rateStatus.textContent = "Курс сохранён.";
-  });
+  }));
 
   function updateAmountLabel() {
     $("amount-label").textContent = $("currency").value === "JPY" ? "Сумма, ¥" : "Сумма, ₸";
@@ -491,8 +540,7 @@
     }
   });
 
-  $("expense-form").addEventListener("submit", (event) => {
-    event.preventDefault();
+  $("expense-form").addEventListener("submit", withLatestState(() => {
     if (!state.participants.length) return;
     $("save-status").textContent = "";
     const amount = parseAmount($("amount").value);
@@ -538,19 +586,8 @@
       $("save-status").textContent = "Расход сохранён.";
       $("amount").focus();
     }
-  });
+  }));
 
   for (let i = 0; i < 3; i += 1) addNameField();
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored !== null) {
-      const parsed = JSON.parse(stored);
-      if (!validStoredState(parsed)) throw new Error("Invalid saved data");
-      state = parsed;
-      renderTrip();
-    }
-  } catch {
-    storageReadable = false;
-    storageMessage("Не удалось прочитать сохранённые данные. Проверьте доступ к хранилищу браузера и обновите страницу. Сохранение остановлено, чтобы не потерять прежние записи.");
-  }
+  refreshStoredState();
 })();
