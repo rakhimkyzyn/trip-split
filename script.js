@@ -544,6 +544,32 @@
   });
   window.addEventListener("pageshow", updateAmountLabel);
 
+  // Проверяет, что выбран плательщик из списка участников.
+  function isValidPayer(value) {
+    return state.participants.some((_, index) => String(index) === value);
+  }
+
+  // Проверяет, что выбрана одна из категорий расходов.
+  function isValidCategory(value) {
+    return Object.hasOwn(categories, value);
+  }
+
+  // Снимает ошибку поля после выбора участника из списка.
+  $("payer").addEventListener("change", (event) => {
+    if (isValidPayer(event.currentTarget.value)) {
+      $("payer-error").textContent = "";
+      event.currentTarget.removeAttribute("aria-invalid");
+    }
+  });
+
+  // Снимает ошибку поля после выбора категории из списка.
+  $("category").addEventListener("change", (event) => {
+    if (isValidCategory(event.currentTarget.value)) {
+      $("category-error").textContent = "";
+      event.currentTarget.removeAttribute("aria-invalid");
+    }
+  });
+
   $("split-people").addEventListener("change", (event) => {
     if (event.target.checked) {
       $("split-people-error").textContent = "";
@@ -564,8 +590,8 @@
     const expense = { payer: Number(payer), amount, description, category, currency, splitBetween };
     const expenses = [expense, ...state.expenses];
     const errors = {
-      payer: !state.participants.some((_, index) => String(index) === payer) ? "Выберите участника." : "",
-      category: !Object.hasOwn(categories, category) ? "Выберите категорию." : "",
+      payer: isValidPayer(payer) ? "" : "Выберите участника.",
+      category: isValidCategory(category) ? "" : "Выберите категорию.",
       currency: currency !== "KZT" && currency !== "JPY" ? "Выберите валюту." :
         currency === "JPY" && state.yenRateUnits === undefined ? "Сначала сохраните курс иены" : "",
       amount: amount === null ? "Введите целую сумму больше нуля, например 15 000." : "",
