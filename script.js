@@ -6,6 +6,7 @@
   const MAX_YEN_RATE_UNITS = 1_000_000;
   const MAX_SAFE_INTEGER_DIGITS = String(Number.MAX_SAFE_INTEGER).length;
   const MAX_DESCRIPTION_LENGTH = 100;
+  const descriptionSegmenter = new Intl.Segmenter("ru", { granularity: "grapheme" });
   const DESCRIPTION_LIMIT_HINT = "Не длиннее 100 символов";
   const YEN_RATE_INPUT_ERROR = "Курс должен быть больше 0 и не больше 100 ₸";
   const MINIMUM_YEN_EXPENSE_ERROR = "По этому курсу расход меньше 1 ₸.";
@@ -573,7 +574,7 @@
     $("currency").removeAttribute("aria-invalid");
   }
 
-  // Обновляет подпись суммы и уже показанную подсказку о валюте.
+  // Обновляет подпись суммы и уже показанные ошибки валюты и суммы.
   $("currency").addEventListener("change", (event) => {
     updateAmountLabel();
     const error = getCurrencyError(event.currentTarget.value);
@@ -582,6 +583,7 @@
     } else if ($("currency-error").textContent) {
       $("currency-error").textContent = error;
     }
+    updateAmountError();
   });
   window.addEventListener("pageshow", updateAmountLabel);
 
@@ -628,23 +630,35 @@
     return "";
   }
 
-  // Обновляет показанную ошибку суммы при исправлении ввода.
-  $("amount").addEventListener("input", (event) => {
+  // Обновляет показанную ошибку суммы при изменении суммы или валюты.
+  function updateAmountError() {
     const errorMessage = $("amount-error");
     if (!errorMessage.textContent) return;
-    const input = event.currentTarget;
+    const input = $("amount");
     const { amount, error } = parseAmount(input.value);
     const currency = $("currency").value;
     const canConvert = currency === "KZT" || (currency === "JPY" && state.yenRateUnits !== undefined);
     const message = error || (canConvert ? expenseConversionError({ amount, currency }) : "");
     errorMessage.textContent = message;
     input.setAttribute("aria-invalid", String(Boolean(message)));
-  });
+  }
+
+  $("amount").addEventListener("input", updateAmountError);
+
+  // Считает видимые символы описания до первого превышения лимита.
+  function countDescriptionCharacters(description) {
+    let length = 0;
+    for (const _ of descriptionSegmenter.segment(description)) {
+      length += 1;
+      if (length > MAX_DESCRIPTION_LENGTH) break;
+    }
+    return length;
+  }
 
   // Показывает лимит описания во время ввода и снимает исправленную ошибку.
   $("description").addEventListener("input", (event) => {
     const input = event.currentTarget;
-    const length = input.value.trim().length;
+    const length = countDescriptionCharacters(input.value.trim());
     const errorMessage = $("description-error");
     if (length >= MAX_DESCRIPTION_LENGTH) {
       errorMessage.textContent = DESCRIPTION_LIMIT_HINT;
@@ -662,6 +676,7 @@
     const payer = $("payer").value;
     const category = $("category").value;
     const description = $("description").value.trim();
+    const descriptionLength = countDescriptionCharacters(description);
     const currency = $("currency").value;
     const splitOptions = Array.from($("split-options").querySelectorAll("input"));
     const splitBetween = splitOptions.filter((input) => input.checked).map((input) => Number(input.value));
@@ -672,7 +687,7 @@
       currency: getCurrencyError(currency),
       amount: amountError,
       description: !description ? "Напишите, за что заплатили." :
-        description.length > MAX_DESCRIPTION_LENGTH ? DESCRIPTION_LIMIT_HINT : "",
+        descriptionLength > MAX_DESCRIPTION_LENGTH ? DESCRIPTION_LIMIT_HINT : "",
       "split-people": splitBetween.length === 0 ? "Выберите хотя бы одного участника" : "",
     };
     if (!errors.currency && !errors.amount) {
@@ -680,7 +695,7 @@
     }
     let firstInvalid;
     Object.entries(errors).forEach(([id, message]) => {
-      $(`${id}-error`).textContent = id === "description" && description.length === MAX_DESCRIPTION_LENGTH
+      $(`${id}-error`).textContent = id === "description" && descriptionLength === MAX_DESCRIPTION_LENGTH
         ? DESCRIPTION_LIMIT_HINT : message;
       $(id).setAttribute("aria-invalid", String(Boolean(message)));
       if (message && !firstInvalid) firstInvalid = id === "split-people" ? splitOptions[0] : $(id);

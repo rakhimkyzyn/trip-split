@@ -19,6 +19,7 @@
       --color-on-surface-variant: #5f706a;
       --text-title-medium: 1.0625rem;
       --text-label-large: 0.875rem;
+      --text-label-medium: 0.8125rem;
       --shadow-level-1: 0 4px 20px #203c3805;
     }
   </style>
@@ -108,7 +109,7 @@
                 </div>
                 <div class="field md:col-span-2">
                   <label for="description">За что</label>
-                  <input id="description" class="placeholder:text-on-surface-variant placeholder:opacity-100" type="text" maxlength="200" placeholder="Например, ужин" required aria-describedby="description-error">
+                  <input id="description" class="placeholder:text-on-surface-variant placeholder:opacity-100" type="text" placeholder="Например, ужин" required aria-describedby="description-error">
                   <p id="description-error" class="error" role="alert"></p>
                 </div>
               </div>
@@ -167,7 +168,7 @@
         <button id="confirm-delete" class="min-h-11 min-w-11" type="button">Удалить</button>
       </div>
     </dialog>
-    <footer>Сохраняется только в этом браузере.</footer>
+    <footer class="pt-8 pb-2 text-center text-label-medium text-on-surface-variant">Сохраняется только в этом браузере.</footer>
   </main>
 </body>
 </html>
