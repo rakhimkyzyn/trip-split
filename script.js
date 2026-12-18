@@ -4,6 +4,7 @@
   const STORAGE_KEY = "trip-split-v1";
   const MAX_EXPENSE_AMOUNT = 10_000_000;
   const MAX_YEN_RATE_UNITS = 1_000_000;
+  const MAX_SAFE_INTEGER_DIGITS = String(Number.MAX_SAFE_INTEGER).length;
   const MAX_DESCRIPTION_LENGTH = 100;
   const DESCRIPTION_LIMIT_HINT = "Не длиннее 100 символов";
   const YEN_RATE_INPUT_ERROR = "Курс должен быть больше 0 и не больше 100 ₸";
@@ -28,10 +29,12 @@
   // Читает целую сумму и возвращает подсказку при неверном формате или диапазоне.
   function parseAmount(value) {
     const text = value.trim();
-    const amount = Number(text.replace(/[ \u00a0\u202f]/g, ""));
+    const normalized = text.replace(/[ \u00a0\u202f]/g, "");
+    const amount = Number(normalized);
     if (Number.isNaN(amount) || !/^-?(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)$/.test(text)) {
       return { amount, error: "Введите сумму целым числом, например 5 000" };
-    } else if (amount < 1 || amount > MAX_EXPENSE_AMOUNT) {
+    } else if (normalized.replace(/^-/, "").length > MAX_SAFE_INTEGER_DIGITS ||
+        amount < 1 || amount > MAX_EXPENSE_AMOUNT) {
       return { amount, error: "Сумма должна быть больше 0 и не больше 10 000 000" };
     }
     return { amount, error: "" };
@@ -493,7 +496,9 @@
   function parseYenRate(value) {
     const normalized = value.trim().replace(/^([.,])/, "0$1");
     const match = /^(\d+)(?:[.,](\d{1,4}))?$/.exec(normalized);
-    const rate = Number(match ? match[1] + (match[2] ?? "").padEnd(4, "0") : NaN);
+    const digits = match ? match[1] + (match[2] ?? "").padEnd(4, "0") : "";
+    if (digits.length > MAX_SAFE_INTEGER_DIGITS) return null;
+    const rate = Number(digits);
     if (Number.isNaN(rate) || rate < 1 || rate > MAX_YEN_RATE_UNITS) return null;
     return rate;
   }
