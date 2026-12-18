@@ -3,6 +3,9 @@
 (() => {
   const STORAGE_KEY = "trip-split-v1";
   const MAX_SAFE_INTEGER_DIGITS = String(Number.MAX_SAFE_INTEGER).length;
+  const MAX_EXPENSE_AMOUNT = 10_000_000;
+  const MAX_DESCRIPTION_LENGTH = 100;
+  const DESCRIPTION_LIMIT_HINT = "Не длиннее 100 символов";
   const MINIMUM_YEN_EXPENSE_ERROR = "По этому курсу расход меньше 1 ₸.";
   const categories = {
     housing: "Жильё", food: "Еда", transport: "Транспорт",
@@ -21,13 +24,16 @@
     return `${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} ${symbol}`;
   }
 
+  // Читает целую сумму и возвращает подсказку при неверном формате или диапазоне.
   function parseAmount(value) {
     const text = value.trim();
-    if (!/^(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)$/.test(text)) return null;
-    const digits = text.replace(/[ \u00a0\u202f]/g, "");
-    if (digits.length > MAX_SAFE_INTEGER_DIGITS) return null;
-    const amount = Number(digits);
-    return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
+    const amount = Number(text.replace(/[ \u00a0\u202f]/g, ""));
+    if (Number.isNaN(amount) || !/^-?(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)$/.test(text)) {
+      return { amount, error: "Введите сумму целым числом, например 5 000" };
+    } else if (amount < 1 || amount > MAX_EXPENSE_AMOUNT) {
+      return { amount, error: "Сумма должна быть больше 0 и не больше 10 000 000" };
+    }
+    return { amount, error: "" };
   }
 
   function amountInTenge(expense, rate = 0) {
@@ -517,9 +523,9 @@
     if ($("currency").value === "JPY") {
       clearCurrencyError();
       const amountError = $("amount-error");
-      const amount = parseAmount($("amount").value);
+      const { amount, error: amountInputError } = parseAmount($("amount").value);
       if (amountError.textContent === MINIMUM_YEN_EXPENSE_ERROR &&
-          amount !== null && amountInTenge({ amount, currency: "JPY" }, rate) >= 1) {
+          !amountInputError && amountInTenge({ amount, currency: "JPY" }, rate) >= 1) {
         amountError.textContent = "";
         $("amount").removeAttribute("aria-invalid");
       }
@@ -577,10 +583,47 @@
     }
   });
 
+  // Проверяет, можно ли пересчитать расход в тенге и прибавить его к итогу.
+  function expenseConversionError(expense) {
+    if (amountInTenge(expense, state.yenRateUnits) < 1) {
+      return MINIMUM_YEN_EXPENSE_ERROR;
+    } else if (summarizeExpenses([expense, ...state.expenses], state.yenRateUnits) === null) {
+      return "Сумма слишком велика для точного подсчёта итога.";
+    }
+    return "";
+  }
+
+  // Обновляет показанную ошибку суммы при исправлении ввода.
+  $("amount").addEventListener("input", (event) => {
+    const errorMessage = $("amount-error");
+    if (!errorMessage.textContent) return;
+    const input = event.currentTarget;
+    const { amount, error } = parseAmount(input.value);
+    const currency = $("currency").value;
+    const canConvert = currency === "KZT" || (currency === "JPY" && state.yenRateUnits !== undefined);
+    const message = error || (canConvert ? expenseConversionError({ amount, currency }) : "");
+    errorMessage.textContent = message;
+    input.setAttribute("aria-invalid", String(Boolean(message)));
+  });
+
+  // Показывает лимит описания во время ввода и снимает исправленную ошибку.
+  $("description").addEventListener("input", (event) => {
+    const input = event.currentTarget;
+    const length = input.value.trim().length;
+    const errorMessage = $("description-error");
+    if (length >= MAX_DESCRIPTION_LENGTH) {
+      errorMessage.textContent = DESCRIPTION_LIMIT_HINT;
+      input.setAttribute("aria-invalid", String(length > MAX_DESCRIPTION_LENGTH));
+    } else if (length > 0 || errorMessage.textContent === DESCRIPTION_LIMIT_HINT) {
+      errorMessage.textContent = "";
+      input.removeAttribute("aria-invalid");
+    }
+  });
+
   $("expense-form").addEventListener("submit", withLatestState(() => {
     if (!state.participants.length) return;
     $("save-status").textContent = "";
-    const amount = parseAmount($("amount").value);
+    const { amount, error: amountError } = parseAmount($("amount").value);
     const payer = $("payer").value;
     const category = $("category").value;
     const description = $("description").value.trim();
@@ -588,26 +631,23 @@
     const splitOptions = Array.from($("split-options").querySelectorAll("input"));
     const splitBetween = splitOptions.filter((input) => input.checked).map((input) => Number(input.value));
     const expense = { payer: Number(payer), amount, description, category, currency, splitBetween };
-    const expenses = [expense, ...state.expenses];
     const errors = {
       payer: isValidPayer(payer) ? "" : "Выберите участника.",
       category: isValidCategory(category) ? "" : "Выберите категорию.",
       currency: currency !== "KZT" && currency !== "JPY" ? "Выберите валюту." :
         currency === "JPY" && state.yenRateUnits === undefined ? "Сначала сохраните курс иены" : "",
-      amount: amount === null ? "Введите целую сумму больше нуля, например 15 000." : "",
-      description: !description ? "Напишите, за что заплатили." : "",
+      amount: amountError,
+      description: !description ? "Напишите, за что заплатили." :
+        description.length > MAX_DESCRIPTION_LENGTH ? DESCRIPTION_LIMIT_HINT : "",
       "split-people": splitBetween.length === 0 ? "Выберите хотя бы одного участника" : "",
     };
     if (!errors.currency && !errors.amount) {
-      if (amountInTenge(expense, state.yenRateUnits) < 1) {
-        errors.amount = MINIMUM_YEN_EXPENSE_ERROR;
-      } else if (summarizeExpenses(expenses, state.yenRateUnits) === null) {
-        errors.amount = "Сумма слишком велика для точного подсчёта итога.";
-      }
+      errors.amount = expenseConversionError(expense);
     }
     let firstInvalid;
     Object.entries(errors).forEach(([id, message]) => {
-      $(`${id}-error`).textContent = message;
+      $(`${id}-error`).textContent = id === "description" && description.length === MAX_DESCRIPTION_LENGTH
+        ? DESCRIPTION_LIMIT_HINT : message;
       $(id).setAttribute("aria-invalid", String(Boolean(message)));
       if (message && !firstInvalid) firstInvalid = id === "split-people" ? splitOptions[0] : $(id);
     });
@@ -615,10 +655,11 @@
       firstInvalid.focus();
       return;
     }
-    if (persist({ ...state, expenses })) {
+    if (persist({ ...state, expenses: [expense, ...state.expenses] })) {
       renderExpenses();
       $("amount").value = "";
       $("description").value = "";
+      $("description-error").textContent = "";
       splitOptions.forEach((input) => { input.checked = true; });
       $("save-status").textContent = "Расход сохранён.";
       $("amount").focus();
