@@ -2,10 +2,11 @@
 
 (() => {
   const STORAGE_KEY = "trip-split-v1";
-  const MAX_SAFE_INTEGER_DIGITS = String(Number.MAX_SAFE_INTEGER).length;
   const MAX_EXPENSE_AMOUNT = 10_000_000;
+  const MAX_YEN_RATE_UNITS = 1_000_000;
   const MAX_DESCRIPTION_LENGTH = 100;
   const DESCRIPTION_LIMIT_HINT = "Не длиннее 100 символов";
+  const YEN_RATE_INPUT_ERROR = "Курс должен быть больше 0 и не больше 100 ₸";
   const MINIMUM_YEN_EXPENSE_ERROR = "По этому курсу расход меньше 1 ₸.";
   const categories = {
     housing: "Жильё", food: "Еда", transport: "Транспорт",
@@ -488,35 +489,50 @@
     }
   }));
 
+  // Читает курс в десятитысячных долях тенге и проверяет формат и диапазон.
+  function parseYenRate(value) {
+    const normalized = value.trim().replace(/^([.,])/, "0$1");
+    const match = /^(\d+)(?:[.,](\d{1,4}))?$/.exec(normalized);
+    const rate = Number(match ? match[1] + (match[2] ?? "").padEnd(4, "0") : NaN);
+    if (Number.isNaN(rate) || rate < 1 || rate > MAX_YEN_RATE_UNITS) return null;
+    return rate;
+  }
+
   const rateStatus = $("rate-status");
-  $("yen-rate").addEventListener("input", () => {
+  const rateError = $("rate-error");
+  // Отмечает несохранённый курс и снимает подсказку после исправления формата или диапазона.
+  $("yen-rate").addEventListener("input", (event) => {
     rateStatus.textContent = "Курс не сохранён — нажмите «Сохранить курс»";
     rateStatus.classList.add("is-unsaved");
+    const input = event.currentTarget;
+    if (rateError.textContent === YEN_RATE_INPUT_ERROR && parseYenRate(input.value) !== null) {
+      rateError.textContent = "";
+      input.removeAttribute("aria-invalid");
+    }
   });
 
+  // Проверяет курс и сохраняет его, если расходы по нему можно пересчитать.
   $("rate-form").addEventListener("submit", withLatestState(() => {
     if (!state.participants.length) return;
     const input = $("yen-rate");
-    const normalized = input.value.trim().replace(/^([.,])/, "0$1");
-    const match = /^(\d+)(?:[.,](\d{1,4}))?$/.exec(normalized);
-    // Храним курс в десятитысячных долях тенге для точного пересчёта.
-    const digits = match ? match[1] + (match[2] ?? "").padEnd(4, "0") : "";
-    const tooLong = digits.length > MAX_SAFE_INTEGER_DIGITS;
-    const rate = tooLong ? 0 : Number(digits);
-    let error = tooLong || !Number.isSafeInteger(rate) ? "Курс слишком велик для точного расчёта." :
-      rate === 0 ? "Введите курс больше нуля, до четырёх знаков после запятой." : "";
-    if (!error && summarizeExpenses(state.expenses, rate) === null) {
+    const rate = parseYenRate(input.value);
+    let error = "";
+    if (rate === null) {
+      error = YEN_RATE_INPUT_ERROR;
+    } else if (summarizeExpenses(state.expenses, rate) === null) {
       error = "При таком курсе отдельный расход меньше 1 ₸ или итог слишком велик.";
     }
     if (!rateStatus.classList.contains("is-unsaved")) rateStatus.textContent = "";
-    $("rate-error").textContent = error;
+    rateError.textContent = error;
     input.setAttribute("aria-invalid", String(Boolean(error)));
     if (error) {
       input.focus();
       return;
     }
     if (!persist({ ...state, yenRateUnits: rate }, "Курс не сохранён.")) {
-      $("rate-error").textContent = "Не удалось сохранить курс. Попробуйте ещё раз.";
+      rateError.textContent = "Не удалось сохранить курс. Попробуйте ещё раз.";
+      input.setAttribute("aria-invalid", "true");
+      input.focus();
       return;
     }
     input.value = formatRate(rate);
@@ -539,14 +555,28 @@
     $("amount-label").textContent = $("currency").value === "JPY" ? "Сумма, ¥" : "Сумма, ₸";
   }
 
+  // Возвращает подсказку для неподдерживаемой валюты или иен без сохранённого курса.
+  function getCurrencyError(currency) {
+    if (currency !== "KZT" && currency !== "JPY") return "Выберите валюту.";
+    if (currency === "JPY" && state.yenRateUnits === undefined) return "Сначала сохраните курс иены";
+    return "";
+  }
+
+  // Снимает подсказку и отметку ошибки у валюты.
   function clearCurrencyError() {
     $("currency-error").textContent = "";
     $("currency").removeAttribute("aria-invalid");
   }
 
-  $("currency").addEventListener("change", () => {
+  // Обновляет подпись суммы и уже показанную подсказку о валюте.
+  $("currency").addEventListener("change", (event) => {
     updateAmountLabel();
-    clearCurrencyError();
+    const error = getCurrencyError(event.currentTarget.value);
+    if (!error) {
+      clearCurrencyError();
+    } else if ($("currency-error").textContent) {
+      $("currency-error").textContent = error;
+    }
   });
   window.addEventListener("pageshow", updateAmountLabel);
 
@@ -634,8 +664,7 @@
     const errors = {
       payer: isValidPayer(payer) ? "" : "Выберите участника.",
       category: isValidCategory(category) ? "" : "Выберите категорию.",
-      currency: currency !== "KZT" && currency !== "JPY" ? "Выберите валюту." :
-        currency === "JPY" && state.yenRateUnits === undefined ? "Сначала сохраните курс иены" : "",
+      currency: getCurrencyError(currency),
       amount: amountError,
       description: !description ? "Напишите, за что заплатили." :
         description.length > MAX_DESCRIPTION_LENGTH ? DESCRIPTION_LIMIT_HINT : "",
